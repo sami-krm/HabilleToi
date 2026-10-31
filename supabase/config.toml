@@ -1,2 +1,11 @@
 [functions.stylist]
 verify_jwt = true
+
+# E-mails en français : appliqués seulement avec un service d'envoi personnel (SMTP), sinon Supabase garde ses modèles par défaut
+[auth.email.template.confirmation]
+subject = "Confirme ton compte HabilleToi"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Ton nouveau mot de passe HabilleToi"
+content_path = "./supabase/templates/recovery.html"

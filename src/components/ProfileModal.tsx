@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import {
   Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
@@ -12,6 +12,7 @@ import CloudSyncModal from '@/components/CloudSyncModal';
 import { SettingsGroup, SettingsRow } from '@/components/SettingsRow';
 import WeeklyPlanModal from '@/components/WeeklyPlanModal';
 import { STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER } from '@/constants/clothing';
+import { PRIVACY_SECTIONS, PRIVACY_UPDATED_AT } from '@/constants/privacyPolicy';
 import { Palette } from '@/constants/theme';
 import { askToSignIn } from '@/features/auth/askToSignIn';
 import AuthScreen, { type AuthMode } from '@/features/auth/AuthScreen';
@@ -38,7 +39,7 @@ interface Props {
   onShowTutorial?: () => void;
 }
 
-type Page = 'main' | 'name' | 'style' | 'cold' | 'laundry' | 'shops' | 'about';
+type Page = 'main' | 'name' | 'style' | 'cold' | 'laundry' | 'shops' | 'about' | 'privacy';
 
 const PAGE_TITLES: Record<Exclude<Page, 'main'>, string> = {
   name: 'Prénom',
@@ -47,6 +48,7 @@ const PAGE_TITLES: Record<Exclude<Page, 'main'>, string> = {
   laundry: 'Lavage automatique',
   shops: 'Boutiques préférées',
   about: 'À propos de moi',
+  privacy: 'Confidentialité',
 };
 
 const COLD_CHOICES: { key: ColdLevel; label: string; hint: string; icon: 'snowflake' | 'thermometer' | 'fire' }[] = [
@@ -275,11 +277,10 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
         <SettingsRow icon="card-account-details" tint={T.purple} title="À propos de moi" subtitle={aboutLabel || 'Genre, âge, situation, pays'} onPress={ifSignedIn(() => setPage('about'))} last />
       </SettingsGroup>
 
-      {onShowTutorial && (
-        <SettingsGroup title="Aide">
-          <SettingsRow icon="school" tint={T.purple} title="Revoir le tuto" subtitle="Les fonctions principales de l’app" onPress={onShowTutorial} last />
-        </SettingsGroup>
-      )}
+      <SettingsGroup title="Aide">
+        {onShowTutorial && <SettingsRow icon="school" tint={T.purple} title="Revoir le tuto" subtitle="Les fonctions principales de l’app" onPress={onShowTutorial} />}
+        <SettingsRow icon="shield-lock" tint={T.gray} title="Confidentialité" subtitle="Tes données et ce qu’on en fait" onPress={() => setPage('privacy')} last />
+      </SettingsGroup>
 
       {!session && (
         <SettingsGroup title="Données">
@@ -372,6 +373,18 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
               );
             })}
           </View>
+        );
+      case 'privacy':
+        return (
+          <>
+            <Text style={styles.pageHint}>Mise à jour le {PRIVACY_UPDATED_AT}</Text>
+            {PRIVACY_SECTIONS.map((section) => (
+              <Fragment key={section.title}>
+                <Text style={styles.sectionLabel}>{section.title}</Text>
+                <Text style={styles.privacyText}>{section.body}</Text>
+              </Fragment>
+            ))}
+          </>
         );
       case 'about':
         return (
@@ -534,6 +547,7 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center',
   },
 
+  privacyText: { color: Palette.text, fontSize: 15, lineHeight: 22 },
   sectionLabel: { color: Palette.textSecondary, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: -12, marginLeft: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: Palette.surface },
