@@ -9,6 +9,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import AuroraScreen from '@/components/AuroraScreen';
+import ImageCropModal from '@/components/ImageCropModal';
 import { RoundAction } from '@/components/RoundAction';
 import {
   COLOR_HEX, COLOR_ORDER, isAccessory, isJacket, STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER, TYPE_PLURALS,
@@ -104,6 +105,7 @@ export default function WardrobeScreen() {
   const [waterproof, setWaterproof] = useState(false);
   const [batchQueue, setBatchQueue] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [removingBackground, setRemovingBackground] = useState(false);
+  const [cropping, setCropping] = useState(false);
   const [outfitImportOpen, setOutfitImportOpen] = useState(false);
 
   // Reconnaissance automatique (uniquement à l'ajout)
@@ -496,17 +498,38 @@ export default function WardrobeScreen() {
                   <Image source={{ uri: draftUri }} style={styles.preview} resizeMode="contain" />
                 </View>
               )}
-              <Pressable
-                style={[styles.btn, styles.btnGhost, styles.cutoutButton]}
-                onPress={applyBackgroundRemoval}
-                disabled={removingBackground || !draftUri}
-                accessibilityRole="button"
-              >
-                {removingBackground
-                  ? <ActivityIndicator size="small" />
-                  : <MaterialCommunityIcons name="image-filter-center-focus-strong-outline" size={18} color={Palette.accent} />}
-                <Text style={styles.btnGhostText}>{removingBackground ? 'Détourage en cours…' : 'Retirer le fond'}</Text>
-              </Pressable>
+              <View style={styles.photoActions}>
+                <Pressable
+                  style={[styles.btn, styles.btnGhost]}
+                  onPress={() => setCropping(true)}
+                  disabled={removingBackground || !draftUri}
+                  accessibilityRole="button"
+                >
+                  <MaterialCommunityIcons name="crop" size={18} color={Palette.accent} />
+                  <Text style={styles.btnGhostText}>Rogner</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.btn, styles.btnGhost]}
+                  onPress={applyBackgroundRemoval}
+                  disabled={removingBackground || !draftUri}
+                  accessibilityRole="button"
+                >
+                  {removingBackground
+                    ? <ActivityIndicator size="small" />
+                    : <MaterialCommunityIcons name="image-filter-center-focus-strong-outline" size={18} color={Palette.accent} />}
+                  <Text style={styles.btnGhostText}>{removingBackground ? 'Détourage en cours…' : 'Retirer le fond'}</Text>
+                </Pressable>
+              </View>
+              <ImageCropModal
+                uri={cropping ? draftUri : null}
+                onCancel={() => setCropping(false)}
+                onDone={({ uri, base64 }) => {
+                  setCropping(false);
+                  setDraftUri(uri);
+                  // Nouveau vêtement pas encore reconnu : la photo recadrée est mieux analysée
+                  if (!editingId && !aiApplied && base64) runRecognition(base64, 'image/jpeg');
+                }}
+              />
               <Text style={styles.cutoutHint}>La photo est envoyée au service de détourage après ton appui. Il faut être connecté à ton compte (Profil).</Text>
 
               {/* Bandeau de reconnaissance automatique (ajout uniquement) */}
@@ -672,7 +695,7 @@ const styles = StyleSheet.create({
   formTitle: { fontSize: 22, fontWeight: '700', color: Palette.text },
   formInput: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: Palette.surfaceRaised, color: Palette.text },
   preview: { width: '100%', aspectRatio: 1 },
-  cutoutButton: { alignSelf: 'center' },
+  photoActions: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
   previewWrap: { borderRadius: 18, overflow: 'hidden', backgroundColor: Palette.studio, padding: 16 },
   cutoutHint: { color: Palette.textSecondary, textAlign: 'center', fontSize: 12, marginTop: -4 },
   banner: {

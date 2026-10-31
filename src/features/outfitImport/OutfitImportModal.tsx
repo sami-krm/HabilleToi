@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleShe
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import AuroraScreen from '@/components/AuroraScreen';
+import ImageCropModal from '@/components/ImageCropModal';
 import { COLOR_HEX, TYPE_LABELS } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
 import { isSubjectLiftAvailable, liftSubject } from '@/modules/subject-lift';
@@ -45,6 +46,7 @@ function OutfitImport({ onClose, onImported }: Omit<Props, 'visible'>) {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [error, setError] = useState('');
+  const [toCrop, setToCrop] = useState<Photo | null>(null); // photo choisie, en attente du rognage
   const alive = useRef(true);
   // Remis à vrai à chaque montage : un rechargement de l'app ou le mode strict relance les effets
   useEffect(() => {
@@ -109,7 +111,12 @@ function OutfitImport({ onClose, onImported }: Omit<Props, 'visible'>) {
     if (result.canceled || !result.assets[0]?.base64) return;
 
     const asset = result.assets[0];
-    const chosen = { uri: asset.uri, base64: asset.base64 ?? '', mime: asset.mimeType ?? 'image/jpeg', width: asset.width, height: asset.height };
+    setToCrop({ uri: asset.uri, base64: asset.base64 ?? '', mime: asset.mimeType ?? 'image/jpeg', width: asset.width, height: asset.height });
+  };
+
+  /** Analyse la photo (rognée ou entière) et découpe chaque pièce repérée. */
+  const analyze = async (chosen: Photo) => {
+    setToCrop(null);
     setPhoto(chosen);
     setPhase('analyzing');
     try {
@@ -172,6 +179,13 @@ function OutfitImport({ onClose, onImported }: Omit<Props, 'visible'>) {
           <MaterialCommunityIcons name="close" size={22} color={Palette.white} />
         </Pressable>
       </View>
+
+      <ImageCropModal
+        uri={toCrop?.uri ?? null}
+        cancelLabel="Photo entière"
+        onCancel={() => { if (toCrop) analyze(toCrop); }}
+        onDone={({ uri, base64, width, height }) => analyze({ uri, base64, mime: 'image/jpeg', width, height })}
+      />
 
       {phase === 'pick' && (
         <ScrollView contentContainerStyle={styles.body}>
