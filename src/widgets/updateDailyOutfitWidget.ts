@@ -1,3 +1,3 @@
-import type { DailyOutfitWidgetProps } from './dailyOutfitTypes';
+import type { DailyOutfitWidgetInput } from './dailyOutfitTypes';
 
-export function updateDailyOutfitWidget(_props: DailyOutfitWidgetProps) {}
+export function updateDailyOutfitWidget(_input: DailyOutfitWidgetInput) {}

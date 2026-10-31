@@ -38,3 +38,21 @@ export function weatherVisual(code: number | undefined, isDay = true): WeatherVi
   if (code >= 95) return { name: 'weather-lightning-rainy', color: Palette.accent, label: 'Orage' };
   return { name: 'weather-cloudy', color: Palette.textSecondary, label: 'Nuageux' };
 }
+// Équivalents SF Symbols des icônes météo, pour le widget iOS
+const SF_SYMBOLS: Partial<Record<IconName, string>> = {
+  'weather-sunny': 'sun.max.fill',
+  'weather-night': 'moon.stars.fill',
+  'weather-partly-cloudy': 'cloud.sun.fill',
+  'weather-night-partly-cloudy': 'cloud.moon.fill',
+  'weather-cloudy': 'cloud.fill',
+  'weather-fog': 'cloud.fog.fill',
+  'weather-pouring': 'cloud.heavyrain.fill',
+  'weather-rainy': 'cloud.rain.fill',
+  'weather-snowy-heavy': 'cloud.snow.fill',
+  'weather-snowy': 'cloud.snow.fill',
+  'weather-lightning-rainy': 'cloud.bolt.rain.fill',
+};
+
+export function weatherSymbol(code: number | undefined, isDay = true): string {
+  return SF_SYMBOLS[weatherVisual(code, isDay).name] ?? 'cloud.sun.fill';
+}

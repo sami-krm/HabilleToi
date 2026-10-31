@@ -15,7 +15,7 @@ import { RoundAction } from '@/components/RoundAction';
 import StylistModal from '@/components/StylistModal';
 import WeatherDetailsModal from '@/components/WeatherDetailsModal';
 import TutorialModal, { shouldShowTutorial } from '@/features/tutorial/TutorialModal';
-import { STYLE_OPTIONS, TYPE_LABELS } from '@/constants/clothing';
+import { STYLE_OPTIONS } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
 import MorningReminderModal from '@/features/notifications/MorningReminderModal';
 import { useHistory } from '@/hooks/useHistory';
@@ -24,7 +24,7 @@ import { useWardrobe } from '@/hooks/useWardrobe';
 import { generateOutfit, outfitSignature } from '@/services/outfitGenerator';
 import { refreshMorningReminders } from '@/services/morningReminder';
 import { getCurrentWeather, saveLocation, WeatherError, type SavedLocation } from '@/services/weatherService';
-import { weatherVisual } from '@/services/weatherIcon';
+import { weatherSymbol, weatherVisual } from '@/services/weatherIcon';
 import { findCalendarOccasion } from '@/services/calendarOccasion';
 import { updateDailyOutfitWidget } from '@/widgets/updateDailyOutfitWidget';
 import { loadFavorites, loadHistory, saveFavorites } from '@/storage/wardrobeStorage';
@@ -41,6 +41,7 @@ const DAYS: { key: string; label: string }[] = [
 ];
 
 const DECK_SIZE = 2; // la tenue du dessus + celle qui attend derrière
+const WIDGET_OUTFITS = 5;
 
 export default function HomeScreen() {
   const [weather, setWeather] = useState<Weather | null>(null);
@@ -116,15 +117,6 @@ export default function HomeScreen() {
     return () => { active = false; };
   }, [dayOffset, profile.calendarEnabled, profile.style]);
 
-  useEffect(() => {
-    if (dayOffset !== 0) return;
-    const outfitText = outfit?.items.slice(0, 4).map((item) => `${TYPE_LABELS[item.type]} ${item.color}`).join(' · ') ?? '';
-    updateDailyOutfitWidget({
-      city: weather?.city ?? '',
-      temperature: weather ? `${Math.round(weather.temperature)}°` : '',
-      outfit: outfitText,
-    });
-  }, [dayOffset, outfit, weather]);
 
   const loadWeather = useCallback(async () => {
     if (!hasWeatherRef.current) setLoading(true);
@@ -161,14 +153,36 @@ export default function HomeScreen() {
   // Remet à jour les rappels du matin avec la dernière prévision (sans bloquer l'écran)
   useEffect(() => { refreshMorningReminders().catch(() => { }); }, []);
 
-  /** Tire une nouvelle tenue jamais vue dans cette série. */
-  const draw = useCallback((): Outfit | null => {
+  /** Tire une nouvelle tenue absente de `seen`, et l'y ajoute. */
+  const drawFrom = useCallback((seen: Set<string>): Outfit | null => {
     if (!weather) return null;
     const coldOffset = profile.cold === 'frileux' ? -4 : profile.cold === 'chaud' ? 4 : 0;
-    const next = generateOutfit(items, { ...weather, temperature: weather.temperature + coldOffset + comfortBias }, occasion, seenRef.current, history, preferences);
-    if (next) seenRef.current.add(outfitSignature(next.items));
+    const next = generateOutfit(items, { ...weather, temperature: weather.temperature + coldOffset + comfortBias }, occasion, seen, history, preferences);
+    if (next) seen.add(outfitSignature(next.items));
     return next;
   }, [history, items, occasion, weather, preferences, profile.cold, comfortBias]);
+
+  /** Tire une nouvelle tenue jamais vue dans cette série. */
+  const draw = useCallback(() => drawFrom(seenRef.current), [drawFrom]);
+
+  // Widget : quelques tenues d'avance, que son bouton fait défiler sans ouvrir l'app
+  useEffect(() => {
+    if (dayOffset !== 0 || !weather) return;
+    const seen = new Set<string>();
+    const outfits: { id: string; uri: string }[][] = [];
+    while (outfits.length < WIDGET_OUTFITS) {
+      const next = drawFrom(seen);
+      if (!next) break;
+      outfits.push(next.items.map(({ id, uri }) => ({ id, uri })));
+    }
+    const hasRange = weather.maxTemperature !== undefined && weather.minTemperature !== undefined;
+    updateDailyOutfitWidget({
+      city: weather.city ?? '',
+      temperature: hasRange ? `${Math.round(weather.maxTemperature!)}°/${Math.round(weather.minTemperature!)}°` : `${Math.round(weather.temperature)}°`,
+      weatherSymbol: weatherSymbol(weather.weatherCode, weather.isDay),
+      outfits,
+    });
+  }, [dayOffset, drawFrom, weather]);
 
   /** Repart de zéro : nouvelle série de tenues. */
   const resetDeck = useCallback(() => {
