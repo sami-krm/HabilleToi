@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { currentDocumentUri } from '@/storage/localFiles';
+
 export type ColdLevel = 'frileux' | 'normal' | 'chaud';
 
 export interface Profile {
@@ -32,7 +34,8 @@ export function useProfile() {
     AsyncStorage.getItem(KEY)
       .then((v) => {
         if (!v) return;
-        profileRef.current = { ...DEFAULT_PROFILE, ...JSON.parse(v) };
+        const saved = { ...DEFAULT_PROFILE, ...JSON.parse(v) } as Profile;
+        profileRef.current = saved.avatar ? { ...saved, avatar: currentDocumentUri(saved.avatar) } : saved;
         setProfile(profileRef.current);
       })
       .catch(() => {});

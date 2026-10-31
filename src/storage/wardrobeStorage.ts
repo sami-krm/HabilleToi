@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ClothingItem, FavoriteOutfit, WornOutfit } from '../types';
+import { currentDocumentUri } from './localFiles';
 
 const WARDROBE_KEY = '@wardrobe/items';
 const FAVORITES_KEY = '@wardrobe/favorites';
@@ -14,7 +15,8 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
   }
 }
 
-export const loadWardrobe = () => readJson<ClothingItem[]>(WARDROBE_KEY, []);
+export const loadWardrobe = async () =>
+  (await readJson<ClothingItem[]>(WARDROBE_KEY, [])).map((item) => ({ ...item, uri: currentDocumentUri(item.uri) }));
 export const saveWardrobe = (items: ClothingItem[]) =>
   AsyncStorage.setItem(WARDROBE_KEY, JSON.stringify(items));
 

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
+import { currentDocumentUri } from '@/storage/localFiles';
 import type { ClothingItem } from '@/types';
 
 export interface Backup { format: 'tenue-du-jour'; version: 1; createdAt: string; storage: [string, string][]; photos: Record<string, string> }
@@ -36,13 +37,14 @@ export async function clearUserData(): Promise<void> {
   const items = await AsyncStorage.getItem('@wardrobe/items');
   if (items) {
     for (const item of JSON.parse(items) as ClothingItem[]) {
-      try { if (item.uri.startsWith(Paths.document.uri)) { const image = new File(item.uri); if (image.exists) image.delete(); } } catch {}
+      try { const uri = currentDocumentUri(item.uri); if (uri.startsWith(Paths.document.uri)) { const image = new File(uri); if (image.exists) image.delete(); } } catch {}
     }
   }
   try {
     const profile = await AsyncStorage.getItem('profile');
     const avatar = profile ? (JSON.parse(profile) as { avatar?: string }).avatar : undefined;
-    if (avatar?.startsWith(Paths.document.uri)) { const image = new File(avatar); if (image.exists) image.delete(); }
+    const uri = avatar && currentDocumentUri(avatar);
+    if (uri?.startsWith(Paths.document.uri)) { const image = new File(uri); if (image.exists) image.delete(); }
   } catch {}
   await AsyncStorage.multiRemove(keys.filter((key) => !key.startsWith('expo-')));
 }

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 
 import { clearUserData, restoreBackupString } from '@/services/backupService';
+import { currentDocumentUri } from '@/storage/localFiles';
 import type { ClothingItem } from '@/types';
 
 const PROJECT_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
@@ -92,7 +93,7 @@ async function authRequest(path: string, body: Record<string, string>) {
 }
 
 export async function createCloudAccount(email: string, password: string) {
-  const response = await authRequest('signup', { email: email.trim(), password });
+  const response = await authRequest(`signup?redirect_to=${encodeURIComponent(CONFIRM_REDIRECT)}`, { email: email.trim(), password });
   if (!response.access_token) return null;
   const session = makeSession(response);
   await saveSession(session);
@@ -108,6 +109,8 @@ export async function signInCloudAccount(email: string, password: string) {
 
 /** Adresse où Supabase renvoie après le lien « mot de passe oublié » (à autoriser dans Authentication > URL Configuration). */
 export const RESET_REDIRECT = 'meteovetements://reset-password';
+/** Adresse où renvoie le lien de confirmation d'inscription : rouvre l'app (même réglage dans Supabase). */
+export const CONFIRM_REDIRECT = 'meteovetements://compte-confirme';
 
 /** Envoie par e-mail un lien qui rouvre l'app pour choisir un nouveau mot de passe. */
 export async function requestPasswordReset(email: string) {
@@ -204,10 +207,10 @@ async function readLocalData() {
 /** Photos locales référencées par une donnée : vêtements du dressing et photo de profil. */
 function photoRefs(key: string, value: string): [string, string][] {
   try {
-    if (key === '@wardrobe/items') return (JSON.parse(value) as ClothingItem[]).filter((item) => item.uri?.startsWith('file://')).map((item) => [item.id, item.uri]);
+    if (key === '@wardrobe/items') return (JSON.parse(value) as ClothingItem[]).filter((item) => item.uri?.startsWith('file://')).map((item) => [item.id, currentDocumentUri(item.uri)]);
     if (key === 'profile') {
       const avatar = (JSON.parse(value) as { avatar?: string }).avatar;
-      return avatar?.startsWith('file://') ? [['profile-avatar', avatar]] : [];
+      return avatar?.startsWith('file://') ? [['profile-avatar', currentDocumentUri(avatar)]] : [];
     }
   } catch {}
   return [];
