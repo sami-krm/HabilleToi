@@ -7,7 +7,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import LoadingScreen from '@/components/loading-screen';
 import { Palette } from '@/constants/theme';
@@ -51,9 +50,9 @@ export default function TabLayout() {
   const closeRecovery = () => { if (recoveryUrl) recoveryState.used.add(recoveryUrl); setClosedUrl(recoveryUrl); };
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    // L'écran de lancement natif est une copie de l'écran de chargement : on le retire dès le premier affichage
+    <GestureHandlerRootView style={{ flex: 1 }} onLayout={() => { SplashScreen.hideAsync(); }}>
       <ThemeProvider value={navTheme}>
-        <AnimatedSplashOverlay />
         <StatusBar style="light" />
         {!ready ? <LoadingScreen /> : done ? <AppTabs /> : <OnboardingFlow onFinish={finish} />}
         <Modal visible={!!recoveryUrl} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeRecovery}>
