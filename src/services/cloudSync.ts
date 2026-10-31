@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 
-import { restoreBackupString } from '@/services/backupService';
+import { clearUserData, restoreBackupString } from '@/services/backupService';
 import type { ClothingItem } from '@/types';
 
 const PROJECT_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
@@ -25,6 +25,7 @@ interface AuthResponse {
   msg?: string;
   message?: string;
   error_description?: string;
+  error?: string;
 }
 
 export const isCloudSyncConfigured = () => Boolean(PROJECT_URL && ANON_KEY);
@@ -37,7 +38,7 @@ function requireConfig() {
 async function errorMessage(response: Response) {
   try {
     const payload = await response.json() as AuthResponse;
-    return payload.msg ?? payload.message ?? payload.error_description ?? `Erreur serveur (${response.status}).`;
+    return payload.msg ?? payload.message ?? payload.error_description ?? payload.error ?? `Erreur serveur (${response.status}).`;
   } catch {
     return `Erreur serveur (${response.status}).`;
   }
@@ -302,4 +303,15 @@ export async function restoreCloudBackup() {
   await AsyncStorage.setItem(SYNC_KEY, JSON.stringify(state));
   await saveCloudBackup();
   return rows.length;
+}
+
+/** Supprime définitivement le compte (données et photos en ligne), puis tout ce qui est sur ce téléphone. */
+export async function deleteCloudAccount() {
+  const session = await getCloudSession();
+  if (!session) throw new Error('Connecte-toi à ton compte pour le supprimer.');
+  const response = await fetch(`${requireConfig().projectUrl}/functions/v1/delete-account`, { method: 'POST', headers: authHeaders(session) });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  // La session d'abord : plus aucun envoi automatique vers un compte qui n'existe plus
+  await forgetSession();
+  await clearUserData();
 }

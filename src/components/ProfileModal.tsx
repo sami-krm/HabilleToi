@@ -25,7 +25,7 @@ import ShopLogo from '@/features/onboarding/ShopLogo';
 import type { ColdLevel, Profile } from '@/hooks/useProfile';
 import { clearUserData } from '@/services/backupService';
 import { enableCalendarAccess } from '@/services/calendarOccasion';
-import { signOutCloudAccount } from '@/services/cloudSync';
+import { deleteCloudAccount, signOutCloudAccount } from '@/services/cloudSync';
 import { DEFAULT_LAUNDRY, loadLaundryThresholds, saveLaundryThresholds } from '@/storage/preferences';
 import { loadFavorites, loadHistory, loadWardrobe } from '@/storage/wardrobeStorage';
 
@@ -160,6 +160,23 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
     { text: 'Se déconnecter', style: 'destructive', onPress: async () => { await signOutCloudAccount(); } },
   ]);
 
+  const doDeleteAccount = () => Alert.alert(
+    'Supprimer ton compte ?',
+    'Ton compte, ton dressing, tes photos et toutes tes données seront effacés définitivement, en ligne et sur ce téléphone.',
+    [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Supprimer mon compte', style: 'destructive', onPress: async () => {
+        try {
+          await deleteCloudAccount();
+          Alert.alert('Compte supprimé', 'Redémarre l’app pour recommencer.');
+          close();
+        } catch (error) {
+          Alert.alert('Suppression impossible', error instanceof Error ? error.message : 'Réessaie dans un instant.');
+        }
+      } },
+    ],
+  );
+
   const doClear = () => Alert.alert('Supprimer toutes les données ?', 'Cette action efface le dressing, les favoris, l’historique et le profil de ce téléphone.', [
     { text: 'Annuler', style: 'cancel' },
     { text: 'Tout supprimer', style: 'destructive', onPress: async () => {
@@ -272,7 +289,8 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
 
       <SettingsGroup>
         {session && <SettingsRow icon="logout" tint={T.gray} title="Se déconnecter" onPress={doSignOut} danger />}
-        <SettingsRow icon="delete" tint={T.red} title="Supprimer toutes mes données" onPress={doClear} danger last />
+        <SettingsRow icon="delete" tint={T.red} title="Supprimer toutes mes données" subtitle={session ? 'Sur ce téléphone seulement' : undefined} onPress={doClear} danger last={!session} />
+        {session && <SettingsRow icon="account-remove" tint={T.red} title="Supprimer mon compte" onPress={doDeleteAccount} danger last />}
       </SettingsGroup>
 
       <Text style={styles.version}>HabilleToi{version ? ` · version ${version}` : ''}</Text>
