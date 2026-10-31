@@ -13,7 +13,9 @@ import { SettingsGroup, SettingsRow } from '@/components/SettingsRow';
 import WeeklyPlanModal from '@/components/WeeklyPlanModal';
 import { STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
+import { askToSignIn } from '@/features/auth/askToSignIn';
 import AuthScreen, { type AuthMode } from '@/features/auth/AuthScreen';
+import { useCloudSession } from '@/hooks/useCloudSession';
 import MorningReminderModal from '@/features/notifications/MorningReminderModal';
 import {
   AGE_OPTIONS, CHANNEL_OPTIONS, COUNTRIES, GENDER_OPTIONS, OCCUPATION_OPTIONS, SHOPS,
@@ -23,7 +25,7 @@ import ShopLogo from '@/features/onboarding/ShopLogo';
 import type { ColdLevel, Profile } from '@/hooks/useProfile';
 import { clearUserData } from '@/services/backupService';
 import { enableCalendarAccess } from '@/services/calendarOccasion';
-import { getCloudSession, signOutCloudAccount, type CloudSession } from '@/services/cloudSync';
+import { signOutCloudAccount } from '@/services/cloudSync';
 import { DEFAULT_LAUNDRY, loadLaundryThresholds, saveLaundryThresholds } from '@/storage/preferences';
 import { loadFavorites, loadHistory, loadWardrobe } from '@/storage/wardrobeStorage';
 
@@ -103,7 +105,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   const [questionnaire, setQuestionnaire] = useState<UserProfile>({ onboardingDone: false });
   const [thresholds, setThresholds] = useState(DEFAULT_LAUNDRY);
   const [stats, setStats] = useState({ items: 0, worn: 0, favorites: 0 });
-  const [session, setSession] = useState<CloudSession | null>(null);
+  const session = useCloudSession();
   const [reminderOpen, setReminderOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
@@ -112,7 +114,6 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   // On revient toujours sur la page principale à la prochaine ouverture
   const close = () => { setPage('main'); onClose(); };
 
-  const refreshSession = () => getCloudSession().then(setSession).catch(() => setSession(null));
 
   useEffect(() => {
     if (!visible) return;
@@ -121,7 +122,6 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
     Promise.all([loadWardrobe(), loadHistory(), loadFavorites()])
       .then(([items, history, favorites]) => setStats({ items: items.length, worn: history.length, favorites: favorites.length }))
       .catch(() => {});
-    refreshSession();
   }, [visible]);
 
   // ---------- Actions ----------
@@ -136,6 +136,9 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
     setThresholds(next);
     saveLaundryThresholds(next).catch(() => {});
   };
+
+  // Sans compte, les infos du profil et la photo ne s'enregistrent pas : on propose de se connecter
+  const ifSignedIn = (action: () => void) => () => (session ? action() : askToSignIn(() => setAuthMode('login')));
 
   const pickAvatar = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
@@ -154,7 +157,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
 
   const doSignOut = () => Alert.alert('Se déconnecter ?', 'Tes données restent sur ce téléphone.', [
     { text: 'Annuler', style: 'cancel' },
-    { text: 'Se déconnecter', style: 'destructive', onPress: async () => { await signOutCloudAccount(); setSession(null); } },
+    { text: 'Se déconnecter', style: 'destructive', onPress: async () => { await signOutCloudAccount(); } },
   ]);
 
   const doClear = () => Alert.alert('Supprimer toutes les données ?', 'Cette action efface le dressing, les favoris, l’historique et le profil de ce téléphone.', [
@@ -180,7 +183,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
     <>
       {/* En-tête : photo, prénom et compte */}
       <View style={styles.hero}>
-        <Pressable onPress={pickAvatar} style={styles.avatarWrap} accessibilityLabel="Changer la photo">
+        <Pressable onPress={ifSignedIn(pickAvatar)} style={styles.avatarWrap} accessibilityLabel="Changer la photo">
           {profile.avatar
             ? <Image source={{ uri: profile.avatar }} style={styles.avatar} />
             : <Text style={styles.initial}>{profile.name.trim().charAt(0).toUpperCase() || '?'}</Text>}
@@ -222,9 +225,9 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
       )}
 
       <SettingsGroup title="Mes préférences">
-        <SettingsRow icon="account" tint={T.purple} title="Prénom" value={profile.name.trim() || 'À compléter'} onPress={() => setPage('name')} />
-        <SettingsRow icon="hanger" tint={T.pink} title="Style du quotidien" value={styleLabel} onPress={() => setPage('style')} />
-        <SettingsRow icon="thermometer" tint={T.brown} title="Ressenti du froid" value={COLD_LABELS[profile.cold]} onPress={() => setPage('cold')} />
+        <SettingsRow icon="account" tint={T.purple} title="Prénom" value={profile.name.trim() || 'À compléter'} onPress={ifSignedIn(() => setPage('name'))} />
+        <SettingsRow icon="hanger" tint={T.pink} title="Style du quotidien" value={styleLabel} onPress={ifSignedIn(() => setPage('style'))} />
+        <SettingsRow icon="thermometer" tint={T.brown} title="Ressenti du froid" value={COLD_LABELS[profile.cold]} onPress={ifSignedIn(() => setPage('cold'))} />
         <SettingsRow
           icon="temperature-celsius"
           tint={T.orange}
@@ -251,8 +254,8 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
 
       <SettingsGroup title="Mon dressing">
         <SettingsRow icon="washing-machine" tint={T.blue} title="Lavage automatique" subtitle="Nombre de ports avant le sale" onPress={() => setPage('laundry')} />
-        <SettingsRow icon="storefront" tint={T.orange} title="Boutiques préférées" value={shopsCount ? String(shopsCount) : 'Aucune'} onPress={() => setPage('shops')} />
-        <SettingsRow icon="card-account-details" tint={T.purple} title="À propos de moi" subtitle={aboutLabel || 'Genre, âge, situation, pays'} onPress={() => setPage('about')} last />
+        <SettingsRow icon="storefront" tint={T.orange} title="Boutiques préférées" value={shopsCount ? String(shopsCount) : 'Aucune'} onPress={ifSignedIn(() => setPage('shops'))} />
+        <SettingsRow icon="card-account-details" tint={T.purple} title="À propos de moi" subtitle={aboutLabel || 'Genre, âge, situation, pays'} onPress={ifSignedIn(() => setPage('about'))} last />
       </SettingsGroup>
 
       {onShowTutorial && (
@@ -417,12 +420,12 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
         {/* Sur iOS, une fenêtre ouverte depuis le profil doit être déclarée à l'intérieur de celui-ci */}
         <MorningReminderModal visible={reminderOpen} onClose={() => setReminderOpen(false)} />
         <WeeklyPlanModal visible={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
-        <CloudSyncModal visible={cloudOpen} onClose={() => { setCloudOpen(false); refreshSession(); }} onRestored={onDataRestored} />
+        <CloudSyncModal visible={cloudOpen} onClose={() => setCloudOpen(false)} onRestored={onDataRestored} />
         <Modal visible={authMode !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAuthMode(null)}>
           {authMode && (
             <AuthScreen
               initialMode={authMode}
-              onDone={({ restored }) => { setAuthMode(null); refreshSession(); if (restored) onDataRestored(); }}
+              onDone={({ restored }) => { setAuthMode(null); if (restored) onDataRestored(); }}
               onSkip={() => setAuthMode(null)}
             />
           )}

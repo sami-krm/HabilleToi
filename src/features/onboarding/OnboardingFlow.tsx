@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Animated as RNAnimated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
+  ActivityIndicator, Alert, Animated as RNAnimated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
   TextInput, View,
 } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeInRight } from 'react-native-reanimated';
@@ -13,7 +13,9 @@ import { STYLE_OPTIONS } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
 import AuthScreen, { type AuthMode } from '@/features/auth/AuthScreen';
 import ShopImport from '@/features/import/ShopImport';
+import { useCloudSession } from '@/hooks/useCloudSession';
 import { type ColdLevel, patchStoredProfile } from '@/hooks/useProfile';
+import { restoreCloudBackup } from '@/services/cloudSync';
 import type { Style } from '@/types';
 import ShopLogo from './ShopLogo';
 import {
@@ -102,7 +104,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   const [step, setStep] = useState<Step>('welcome');
   const [a, setA] = useState<Answers>({});
   const [authMode, setAuthMode] = useState<AuthMode>('signup');
-  const [authFrom, setAuthFrom] = useState<'welcome' | 'summary'>('summary');
+  const session = useCloudSession();
 
   const qIndex = QUESTIONS.indexOf(step as Question);
   const isQuestion = qIndex >= 0;
@@ -124,7 +126,8 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
 
   const goTo = (next: Step) => setStep(next);
   const next = () => goTo(isQuestion && qIndex < QUESTIONS.length - 1 ? QUESTIONS[qIndex + 1] : 'building');
-  const back = () => goTo(qIndex > 0 ? QUESTIONS[qIndex - 1] : 'welcome');
+  // Le compte est déjà créé : la première question ne revient pas en arrière
+  const back = () => { if (qIndex > 0) goTo(QUESTIONS[qIndex - 1]); };
 
   /** Choix unique : on enregistre puis on avance tout seul, comme dans la plupart des questionnaires. */
   const pick = (patch: Partial<Answers>) => {
@@ -148,11 +151,26 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     onFinish();
   };
 
+  // Sans compte, rien ne serait enregistré : on saute le questionnaire, seul le fait d'avoir vu l'accueil est retenu
+  const skipAccount = () => Alert.alert(
+    'Continuer sans compte ?',
+    'Tu pourras découvrir l’app, puis créer ton compte plus tard depuis le Profil pour enregistrer tes préférences et ton dressing.',
+    [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Continuer', onPress: async () => { await saveProfile({ onboardingDone: true }); onFinish(); } },
+    ],
+  );
+
+  // Déjà connecté (données du téléphone effacées) : on récupère le compte au lieu de redemander la connexion
+  const startAccount = async () => {
+    if (!session) { setAuthMode('signup'); goTo('auth'); return; }
+    afterAuth({ restored: await restoreCloudBackup().then((count) => count > 0).catch(() => false) });
+  };
+
   const afterAuth = async ({ restored }: { restored: boolean }) => {
     // Connexion d'un ancien utilisateur : sa sauvegarde contient déjà son profil
     if (restored && (await loadProfile())?.onboardingDone) { onFinish(); return; }
-    if (authFrom === 'welcome') { goTo('name'); return; }
-    if ((a.shops?.length ?? 0) > 0) goTo('import'); else finish();
+    goTo('name');
   };
 
   // ---------- Écrans hors questions ----------
@@ -175,8 +193,8 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           </Animated.View>
 
           <Animated.View entering={FadeIn.delay(450).duration(400)} style={styles.welcomeFooter}>
-            <PrimaryButton label="Commencer" onPress={() => goTo('name')} />
-            <Pressable onPress={() => { setAuthMode('login'); setAuthFrom('welcome'); goTo('auth'); }} hitSlop={8}>
+            <PrimaryButton label="Commencer" onPress={startAccount} />
+            <Pressable onPress={() => { setAuthMode('login'); goTo('auth'); }} hitSlop={8}>
               <Text style={styles.footerLink}>J’ai déjà un compte · <Text style={styles.footerLinkStrong}>Se connecter</Text></Text>
             </Pressable>
           </Animated.View>
@@ -227,7 +245,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           </Animated.View>
         </ScrollView>
         <View style={styles.footer}>
-          <PrimaryButton label="Continuer" onPress={() => { setAuthMode('signup'); setAuthFrom('summary'); goTo('auth'); }} />
+          <PrimaryButton label="Continuer" onPress={() => ((a.shops?.length ?? 0) > 0 ? goTo('import') : finish())} />
         </View>
       </AuroraScreen>
     );
@@ -238,8 +256,8 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       <AuthScreen
         initialMode={authMode}
         onDone={afterAuth}
-        onSkip={() => afterAuth({ restored: false })}
-        onBack={() => goTo(authFrom)}
+        onSkip={skipAccount}
+        onBack={() => goTo('welcome')}
       />
     );
   }
@@ -396,7 +414,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     <AuroraScreen>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <Pressable style={styles.iconBtn} onPress={back} hitSlop={8} accessibilityLabel="Retour">
+          <Pressable style={[styles.iconBtn, qIndex === 0 && styles.hidden]} onPress={back} disabled={qIndex === 0} hitSlop={8} accessibilityLabel="Retour">
             <MaterialCommunityIcons name="arrow-left" size={22} color={Palette.white} />
           </Pressable>
           <View style={styles.barTrack}>
@@ -427,6 +445,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  hidden: { opacity: 0 },
   flex: { flex: 1 },
   pressed: { opacity: 0.75 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 18 },

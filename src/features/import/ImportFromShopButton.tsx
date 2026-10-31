@@ -8,7 +8,11 @@ import { useLifecycleLog } from '@/utils/lifecycleLog';
 import ShopImport from './ShopImport';
 
 /** Bouton « Importer » (onglet Dressing) : ouvre l'import depuis une boutique dans une fenêtre plein écran. */
-export default function ImportFromShopButton({ onImported }: { onImported: () => void }) {
+export default function ImportFromShopButton({ onImported, guard = (open) => open }: {
+  onImported: () => void;
+  /** Peut remplacer l'ouverture, par exemple pour demander de se connecter d'abord. */
+  guard?: (open: () => void) => () => void;
+}) {
   useLifecycleLog('Bouton import');
   const [open, setOpen] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
@@ -28,7 +32,7 @@ export default function ImportFromShopButton({ onImported }: { onImported: () =>
 
   return (
     <>
-      <RoundAction icon="storefront" label="Importer" onPress={openImport} />
+      <RoundAction icon="storefront" label="Importer" onPress={guard(openImport)} />
 
       <Modal
         visible={open}

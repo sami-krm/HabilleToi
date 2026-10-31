@@ -14,7 +14,10 @@ import {
   COLOR_HEX, COLOR_ORDER, isAccessory, isJacket, STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER, TYPE_PLURALS,
 } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
+import { askToSignIn } from '@/features/auth/askToSignIn';
+import AuthScreen from '@/features/auth/AuthScreen';
 import ImportFromShopButton from '@/features/import/ImportFromShopButton';
+import { useCloudSession } from '@/hooks/useCloudSession';
 import { useWardrobe } from '@/hooks/useWardrobe';
 import { useLifecycleLog } from '@/utils/lifecycleLog';
 import { loadHistory } from '@/storage/wardrobeStorage';
@@ -53,6 +56,10 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 export default function WardrobeScreen() {
   const { items, reload, addItem, removeItem, updateItem, setClean } = useWardrobe();
   useLifecycleLog('Dressing');
+  // Sans compte, on peut regarder le dressing mais pas y ajouter de photos
+  const session = useCloudSession();
+  const [authOpen, setAuthOpen] = useState(false);
+  const ifSignedIn = (action: () => void) => (session ? action() : askToSignIn(() => setAuthOpen(true)));
 
   // ----- Filtres et catégories -----
   const [category, setCategory] = useState<Category>('all');
@@ -339,10 +346,10 @@ export default function WardrobeScreen() {
           </Text>
         </View>
         <View style={styles.roundActions}>
-          <RoundAction icon="camera" label="Photo" onPress={() => pickImage('camera')} />
-          <RoundAction icon="image-multiple" label="Galerie" onPress={() => pickImage('library')} />
-          <RoundAction icon="human-handsup" label="Tenue" onPress={() => setOutfitImportOpen(true)} />
-          <ImportFromShopButton onImported={reload} />
+          <RoundAction icon="camera" label="Photo" onPress={() => ifSignedIn(() => pickImage('camera'))} />
+          <RoundAction icon="image-multiple" label="Galerie" onPress={() => ifSignedIn(() => pickImage('library'))} />
+          <RoundAction icon="human-handsup" label="Tenue" onPress={() => ifSignedIn(() => setOutfitImportOpen(true))} />
+          <ImportFromShopButton onImported={reload} guard={(open) => () => ifSignedIn(open)} />
           <RoundAction icon="chart-donut" label="Stats" onPress={showStats} />
         </View>
       </View>
@@ -466,6 +473,16 @@ export default function WardrobeScreen() {
       />
 
       <OutfitImportModal visible={outfitImportOpen} onClose={() => setOutfitImportOpen(false)} onImported={reload} />
+
+      <Modal visible={authOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAuthOpen(false)}>
+        {authOpen && (
+          <AuthScreen
+            initialMode="login"
+            onDone={() => { setAuthOpen(false); reload(); }}
+            onSkip={() => setAuthOpen(false)}
+          />
+        )}
+      </Modal>
 
       {/* Fenêtre d'ajout / de modification : type, couleurs, style, motif */}
       <Modal visible={draftUri !== null} animationType="slide" onRequestClose={closeForm}>

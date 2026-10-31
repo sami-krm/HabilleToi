@@ -55,8 +55,22 @@ function makeSession(response: AuthResponse): CloudSession {
   };
 }
 
+const sessionListeners = new Set<(session: CloudSession | null) => void>();
+
+/** Prévient quand on se connecte ou se déconnecte. Renvoie de quoi arrêter l'écoute. */
+export function onCloudSessionChange(listener: (session: CloudSession | null) => void) {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
+
 async function saveSession(session: CloudSession) {
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
+  sessionListeners.forEach((listener) => listener(session));
+}
+
+async function forgetSession() {
+  await SecureStore.deleteItemAsync(SESSION_KEY);
+  sessionListeners.forEach((listener) => listener(null));
 }
 
 async function readSavedSession(): Promise<CloudSession | null> {
@@ -123,7 +137,7 @@ export async function getCloudSession(): Promise<CloudSession | null> {
     await saveSession(refreshed);
     return refreshed;
   } catch {
-    await SecureStore.deleteItemAsync(SESSION_KEY);
+    await forgetSession();
     return null;
   }
 }
@@ -144,7 +158,7 @@ export async function signOutCloudAccount() {
       headers: { apikey: ANON_KEY, Authorization: `Bearer ${session.access_token}` },
     }).catch(() => {});
   }
-  await SecureStore.deleteItemAsync(SESSION_KEY);
+  await forgetSession();
 }
 
 const storageUrl = (path: string) => `${requireConfig().projectUrl}/storage/v1/object/${BUCKET}/${path}`;
