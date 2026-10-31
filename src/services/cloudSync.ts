@@ -185,16 +185,17 @@ async function dbRequest(session: CloudSession, method: 'GET' | 'POST' | 'DELETE
   return response;
 }
 
-// Dernier état envoyé à la base : seules les clés modifiées depuis sont renvoyées.
+// Dernier état échangé avec la base : seules les clés modifiées depuis sont renvoyées ou récupérées.
+// values : valeur sur ce téléphone ; remote : valeur telle qu'elle est dans la base (photos d'un autre téléphone comprises).
 const SYNC_KEY = '@sync/state';
-interface SyncState { userId: string; values: Record<string, string>; photos: Record<string, string> }
+interface SyncState { userId: string; values: Record<string, string>; remote: Record<string, string>; photos: Record<string, string> }
 
 async function loadSyncState(userId: string): Promise<SyncState> {
   try {
     const state = JSON.parse(await AsyncStorage.getItem(SYNC_KEY) ?? 'null') as SyncState | null;
-    if (state?.userId === userId) return state;
+    if (state?.userId === userId) return { ...state, remote: state.remote ?? {} };
   } catch {}
-  return { userId, values: {}, photos: {} };
+  return { userId, values: {}, remote: {}, photos: {} };
 }
 
 async function readLocalData() {
@@ -259,36 +260,23 @@ async function pushChanges() {
     await dbRequest(session, 'DELETE', `user_data?key=in.(${encodeURIComponent(removed.map((key) => `"${key}"`).join(','))})`);
   }
   if (!changed.length && !removed.length && !photosChanged) return;
-  for (const [key, value] of changed) state.values[key] = value;
-  for (const key of removed) delete state.values[key];
+  for (const [key, value] of changed) { state.values[key] = value; state.remote[key] = value; }
+  for (const key of removed) { delete state.values[key]; delete state.remote[key]; }
   await AsyncStorage.setItem(SYNC_KEY, JSON.stringify(state));
 }
 
-let pushing: Promise<void> | null = null;
-
-/** Enregistre dans la base ce qui a changé sur le téléphone (sans compte connecté : ne fait rien). */
-export function saveCloudBackup() {
-  pushing ??= pushChanges().finally(() => { pushing = null; });
-  return pushing;
-}
-
-/** Récupère les données du compte sur ce téléphone, puis envoie ce qui n'existait qu'ici. Renvoie le nombre de données récupérées. */
-export async function restoreCloudBackup() {
-  const session = await getCloudSession();
-  if (!session) throw new Error('Connecte-toi à ton compte pour récupérer tes données.');
-  const rows = await (await dbRequest(session, 'GET', 'user_data?select=key,value')).json() as { key: string; value: string }[];
-
-  if (!rows.length) {
-    // Compte de l'ancien système : un seul fichier de sauvegarde
-    const old = await fetch(storageUrl(`${session.user.id}/backup.json`), { headers: authHeaders(session) });
-    const count = old.ok ? await restoreBackupString(await old.text()) : 0;
-    await saveCloudBackup();
-    return count;
-  }
-
-  const state = await loadSyncState(session.user.id);
+/**
+ * Écrit sur le téléphone les lignes de la base qui ont changé depuis le dernier échange, photos comprises.
+ * Sans `force`, ce qui a été modifié ici et pas encore envoyé est gardé : l'envoi qui suit l'emporte.
+ * Renvoie le nombre de données changées sur le téléphone.
+ */
+async function applyRows(session: CloudSession, rows: { key: string; value: string }[], state: SyncState, force: boolean) {
+  const local = await readLocalData();
+  const unsentHere = (key: string) => !force && local[key] !== state.values[key];
   const values: [string, string][] = [];
   for (const { key, value } of rows) {
+    if (unsentHere(key) || (!force && state.remote[key] === value)) continue;
+    if (!force && local[key] === value) { state.remote[key] = value; continue; }
     const uris = new Map<string, string>();
     for (const [id] of photoRefs(key, value)) {
       try {
@@ -301,9 +289,63 @@ export async function restoreCloudBackup() {
     const localValue = withLocalPhotos(key, value, uris);
     values.push([key, localValue]);
     state.values[key] = localValue;
+    state.remote[key] = value;
   }
-  await AsyncStorage.multiSet(values);
+  // Supprimé de la base par un autre téléphone, et pas retouché ici depuis
+  const inBase = new Set(rows.map((row) => row.key));
+  const removed = force ? [] : Object.keys(state.remote).filter((key) => !inBase.has(key) && !unsentHere(key));
+  if (values.length) await AsyncStorage.multiSet(values);
+  if (removed.length) await AsyncStorage.multiRemove(removed);
+  for (const key of removed) { delete state.values[key]; delete state.remote[key]; }
   await AsyncStorage.setItem(SYNC_KEY, JSON.stringify(state));
+  return values.length + removed.length;
+}
+
+async function fetchRows(session: CloudSession) {
+  return await (await dbRequest(session, 'GET', 'user_data?select=key,value')).json() as { key: string; value: string }[];
+}
+
+let pushing: Promise<unknown> | null = null;
+
+/** Enregistre dans la base ce qui a changé sur le téléphone (sans compte connecté : ne fait rien). */
+export function saveCloudBackup() {
+  pushing ??= pushChanges().finally(() => { pushing = null; });
+  return pushing as Promise<void>;
+}
+
+/**
+ * À l'ouverture de l'app : récupère ce qu'un autre téléphone a changé, puis envoie ce qui a changé ici.
+ * Sans compte connecté : ne fait rien. Renvoie le nombre de données changées sur ce téléphone.
+ */
+export async function pullCloudChanges() {
+  // Un seul échange à la fois : les envois demandés pendant ce temps attendent celui-ci
+  await pushing?.catch(() => {});
+  const run = (async () => {
+    const session = await getCloudSession();
+    if (!session) return 0;
+    const count = await applyRows(session, await fetchRows(session), await loadSyncState(session.user.id), false);
+    await pushChanges();
+    return count;
+  })();
+  pushing = run.finally(() => { pushing = null; });
+  return run;
+}
+
+/** Récupère les données du compte sur ce téléphone, puis envoie ce qui n'existait qu'ici. Renvoie le nombre de données récupérées. */
+export async function restoreCloudBackup() {
+  const session = await getCloudSession();
+  if (!session) throw new Error('Connecte-toi à ton compte pour récupérer tes données.');
+  const rows = await fetchRows(session);
+
+  if (!rows.length) {
+    // Compte de l'ancien système : un seul fichier de sauvegarde
+    const old = await fetch(storageUrl(`${session.user.id}/backup.json`), { headers: authHeaders(session) });
+    const count = old.ok ? await restoreBackupString(await old.text()) : 0;
+    await saveCloudBackup();
+    return count;
+  }
+
+  await applyRows(session, rows, await loadSyncState(session.user.id), true);
   await saveCloudBackup();
   return rows.length;
 }

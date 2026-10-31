@@ -2,7 +2,8 @@ import { TYPE_LABELS } from '@/constants/clothing';
 import { allColors, type ClothingItem, type Weather } from '@/types';
 import { getCloudSession } from '@/services/cloudSync';
 
-const CUSTOM_ENDPOINT = process.env.EXPO_PUBLIC_STYLIST_URL;
+// Laissée vide dans .env : on passe alors par la fonction Supabase
+const CUSTOM_ENDPOINT = process.env.EXPO_PUBLIC_STYLIST_URL || undefined;
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 const TOKEN = process.env.EXPO_PUBLIC_APP_TOKEN;

@@ -12,7 +12,7 @@ import LoadingScreen from '@/components/loading-screen';
 import { Palette } from '@/constants/theme';
 import AuthScreen from '@/features/auth/AuthScreen';
 import { parseRecoveryLink, recoveryState } from '@/features/auth/recoveryLink';
-import { saveCloudBackup } from '@/services/cloudSync';
+import { pullCloudChanges, saveCloudBackup } from '@/services/cloudSync';
 import OnboardingFlow from '@/features/onboarding/OnboardingFlow';
 import { useOnboardingGate } from '@/features/onboarding/useOnboardingGate';
 
@@ -34,12 +34,19 @@ const navTheme = {
 export default function TabLayout() {
   const { ready, done, finish } = useOnboardingGate();
   useLifecycleLog('Layout racine');
-  // Compte connecté : les changements partent dans la base au lancement, toutes les 30 s et quand on quitte l'app
+  // Compte connecté : à chaque ouverture, on récupère ce qu'un autre téléphone a changé puis on envoie ce qui a changé ici ;
+  // les changements partent aussi toutes les 30 s et quand on quitte l'app
+  const [dataVersion, setDataVersion] = useState(0);
   useEffect(() => {
     const push = () => { saveCloudBackup().catch((e) => console.warn('Synchronisation :', e)); };
-    push();
+    // Des données ont changé : les écrans sont recréés pour les relire
+    const pull = () => {
+      pullCloudChanges().then((count) => { if (count) setDataVersion((v) => v + 1); })
+        .catch((e) => console.warn('Synchronisation :', e));
+    };
+    pull();
     const timer = setInterval(push, 30_000);
-    const sub = AppState.addEventListener('change', (status) => { if (status !== 'active') push(); });
+    const sub = AppState.addEventListener('change', (status) => { if (status === 'active') pull(); else push(); });
     return () => { clearInterval(timer); sub.remove(); };
   }, []);
   // Lien « mot de passe oublié » touché alors qu'aucun écran de connexion ne l'attendait
@@ -54,7 +61,7 @@ export default function TabLayout() {
     <GestureHandlerRootView style={{ flex: 1 }} onLayout={() => { SplashScreen.hideAsync(); }}>
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
-        {!ready ? <LoadingScreen /> : done ? <AppTabs /> : <OnboardingFlow onFinish={finish} />}
+        {!ready ? <LoadingScreen /> : done ? <AppTabs key={dataVersion} /> : <OnboardingFlow onFinish={finish} />}
         <Modal visible={!!recoveryUrl} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeRecovery}>
           {recoveryUrl && <AuthScreen initialMode="reset" recoveryUrl={recoveryUrl} onDone={closeRecovery} onSkip={closeRecovery} />}
         </Modal>
