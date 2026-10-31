@@ -13,7 +13,7 @@ import { SettingsGroup, SettingsRow } from '@/components/SettingsRow';
 import WeeklyPlanModal from '@/components/WeeklyPlanModal';
 import { STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
-import AuthScreen from '@/features/auth/AuthScreen';
+import AuthScreen, { type AuthMode } from '@/features/auth/AuthScreen';
 import MorningReminderModal from '@/features/notifications/MorningReminderModal';
 import {
   AGE_OPTIONS, CHANNEL_OPTIONS, COUNTRIES, GENDER_OPTIONS, OCCUPATION_OPTIONS, SHOPS,
@@ -107,7 +107,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   const [reminderOpen, setReminderOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [busy, setBusy] = useState(false);
 
   // On revient toujours sur la page principale à la prochaine ouverture
@@ -232,14 +232,19 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
           <SettingsRow icon="cloud-check" tint={T.green} title="Synchronisation en ligne" subtitle="Sauvegarde et restauration du dressing" onPress={() => setCloudOpen(true)} last />
         </SettingsGroup>
       ) : (
-        <Pressable style={styles.accountCta} onPress={() => setAuthOpen(true)}>
-          <View style={styles.accountIcon}><MaterialCommunityIcons name="account-plus" size={24} color={Palette.white} /></View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.accountTitle}>Crée ton compte</Text>
-            <Text style={styles.accountText}>Sauvegarde ton dressing et retrouve-le sur tous tes téléphones.</Text>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.white} />
-        </Pressable>
+        <View style={styles.accountCta}>
+          <Pressable style={styles.accountMain} onPress={() => setAuthMode('signup')}>
+            <View style={styles.accountIcon}><MaterialCommunityIcons name="account-plus" size={24} color={Palette.white} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.accountTitle}>Crée ton compte</Text>
+              <Text style={styles.accountText}>Sauvegarde ton dressing et retrouve-le sur tous tes téléphones.</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.white} />
+          </Pressable>
+          <Pressable style={styles.accountLogin} onPress={() => setAuthMode('login')} hitSlop={6}>
+            <Text style={styles.accountLoginText}>J’ai déjà un compte · <Text style={styles.accountLoginStrong}>Se connecter</Text></Text>
+          </Pressable>
+        </View>
       )}
 
       <SettingsGroup title="Mes préférences">
@@ -435,16 +440,20 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
             </Animated.View>
           </ScrollView>
         </AuroraScreen>
-      </Modal>
 
-      <MorningReminderModal visible={reminderOpen} onClose={() => setReminderOpen(false)} />
-      <WeeklyPlanModal visible={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
-      <CloudSyncModal visible={cloudOpen} onClose={() => { setCloudOpen(false); refreshSession(); }} onRestored={onDataRestored} />
-      <Modal visible={authOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAuthOpen(false)}>
-        <AuthScreen
-          onDone={({ restored }) => { setAuthOpen(false); refreshSession(); if (restored) onDataRestored(); }}
-          onSkip={() => setAuthOpen(false)}
-        />
+        {/* Sur iOS, une fenêtre ouverte depuis le profil doit être déclarée à l'intérieur de celui-ci */}
+        <MorningReminderModal visible={reminderOpen} onClose={() => setReminderOpen(false)} />
+        <WeeklyPlanModal visible={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
+        <CloudSyncModal visible={cloudOpen} onClose={() => { setCloudOpen(false); refreshSession(); }} onRestored={onDataRestored} />
+        <Modal visible={authMode !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAuthMode(null)}>
+          {authMode && (
+            <AuthScreen
+              initialMode={authMode}
+              onDone={({ restored }) => { setAuthMode(null); refreshSession(); if (restored) onDataRestored(); }}
+              onSkip={() => setAuthMode(null)}
+            />
+          )}
+        </Modal>
       </Modal>
     </>
   );
@@ -480,10 +489,11 @@ const styles = StyleSheet.create({
   statLabel: { color: Palette.textSecondary, fontSize: 12, fontWeight: '500' },
   statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.12)' },
 
-  accountCta: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22,
-    backgroundColor: Palette.accent,
-  },
+  accountCta: { padding: 16, borderRadius: 22, backgroundColor: Palette.accent, gap: 12 },
+  accountMain: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  accountLogin: { alignSelf: 'stretch', alignItems: 'center', paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.3)' },
+  accountLoginText: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
+  accountLoginStrong: { color: Palette.white, fontWeight: '700' },
   accountIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
   accountTitle: { color: Palette.white, fontSize: 17, fontWeight: '700' },
   accountText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 2 },
