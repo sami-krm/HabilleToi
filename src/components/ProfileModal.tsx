@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -21,7 +21,7 @@ import {
 } from '@/features/onboarding/profile';
 import ShopLogo from '@/features/onboarding/ShopLogo';
 import type { ColdLevel, Profile } from '@/hooks/useProfile';
-import { clearUserData, exportBackup, importBackup } from '@/services/backupService';
+import { clearUserData } from '@/services/backupService';
 import { enableCalendarAccess } from '@/services/calendarOccasion';
 import { getCloudSession, signOutCloudAccount, type CloudSession } from '@/services/cloudSync';
 import { DEFAULT_LAUNDRY, loadLaundryThresholds, saveLaundryThresholds } from '@/storage/preferences';
@@ -108,7 +108,6 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
-  const [busy, setBusy] = useState(false);
 
   // On revient toujours sur la page principale à la prochaine ouverture
   const close = () => { setPage('main'); onClose(); };
@@ -152,31 +151,6 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
       Alert.alert('Calendrier indisponible', 'Impossible de demander l’accès au calendrier sur cet appareil.');
     }
   };
-
-  const doExport = async () => {
-    try {
-      setBusy(true);
-      await exportBackup();
-      Alert.alert('Sauvegarde prête', Platform.OS === 'android'
-        ? 'Le fichier a été créé dans le dossier que tu as choisi.'
-        : 'Le fichier est dans Fichiers > Sur mon iPhone > HabilleToi. Tu peux le déplacer vers iCloud Drive.');
-    } catch {
-      Alert.alert('Export impossible', 'La sauvegarde n’a pas pu être créée.');
-    } finally { setBusy(false); }
-  };
-
-  const doImport = () => Alert.alert('Restaurer une sauvegarde ?', 'Les données actuelles seront remplacées par celles du fichier choisi.', [
-    { text: 'Annuler', style: 'cancel' },
-    { text: 'Choisir un fichier', onPress: async () => {
-      try {
-        setBusy(true);
-        const count = await importBackup();
-        if (count) { Alert.alert('Restauration terminée', `${count} éléments restaurés.`); onDataRestored(); }
-      } catch (error) {
-        Alert.alert('Import impossible', error instanceof Error ? error.message : 'Le fichier n’a pas pu être restauré.');
-      } finally { setBusy(false); }
-    } },
-  ]);
 
   const doSignOut = () => Alert.alert('Se déconnecter ?', 'Tes données restent sur ce téléphone.', [
     { text: 'Annuler', style: 'cancel' },
@@ -229,7 +203,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
       {/* Carte compte : invitation à créer un compte, ou état de la synchro */}
       {session ? (
         <SettingsGroup>
-          <SettingsRow icon="cloud-check" tint={T.green} title="Synchronisation en ligne" subtitle="Sauvegarde et restauration du dressing" onPress={() => setCloudOpen(true)} last />
+          <SettingsRow icon="cloud-check" tint={T.green} title="Synchronisation en ligne" subtitle="Tes données sont enregistrées sur ton compte" onPress={() => setCloudOpen(true)} last />
         </SettingsGroup>
       ) : (
         <View style={styles.accountCta}>
@@ -237,7 +211,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
             <View style={styles.accountIcon}><MaterialCommunityIcons name="account-plus" size={24} color={Palette.white} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.accountTitle}>Crée ton compte</Text>
-              <Text style={styles.accountText}>Sauvegarde ton dressing et retrouve-le sur tous tes téléphones.</Text>
+              <Text style={styles.accountText}>Tes données enregistrées sur ton compte, retrouvées dès que tu te connectes.</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.white} />
           </Pressable>
@@ -287,12 +261,11 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
         </SettingsGroup>
       )}
 
-      <SettingsGroup title="Données">
-        {!session && <SettingsRow icon="cloud-sync" tint={T.green} title="Synchronisation en ligne" onPress={() => setCloudOpen(true)} />}
-        <SettingsRow icon="tray-arrow-up" tint={T.gray} title="Exporter une sauvegarde" subtitle="Fichiers, iCloud Drive…" onPress={busy ? undefined : doExport}
-          right={busy ? <ActivityIndicator color={Palette.textSecondary} /> : undefined} />
-        <SettingsRow icon="backup-restore" tint={T.gray} title="Restaurer une sauvegarde" onPress={busy ? undefined : doImport} last />
-      </SettingsGroup>
+      {!session && (
+        <SettingsGroup title="Données">
+          <SettingsRow icon="cloud-sync" tint={T.green} title="Synchronisation en ligne" onPress={() => setCloudOpen(true)} last />
+        </SettingsGroup>
+      )}
 
       <SettingsGroup>
         {session && <SettingsRow icon="logout" tint={T.gray} title="Se déconnecter" onPress={doSignOut} danger />}

@@ -1,47 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, File, Paths } from 'expo-file-system';
-import { Platform } from 'react-native';
+import { File, Paths } from 'expo-file-system';
 import type { ClothingItem } from '@/types';
 
 export interface Backup { format: 'tenue-du-jour'; version: 1; createdAt: string; storage: [string, string][]; photos: Record<string, string> }
-
-async function buildBackup(): Promise<Backup> {
-  const keys = await AsyncStorage.getAllKeys();
-  const storage = (await AsyncStorage.multiGet(keys)).reduce<[string, string][]>((acc, [key, value]) => {
-    if (value !== null) acc.push([key, value]);
-    return acc;
-  }, []);
-  const photos: Record<string, string> = {};
-  const rawWardrobe = storage.find(([key]) => key === '@wardrobe/items')?.[1];
-  const items = rawWardrobe ? JSON.parse(rawWardrobe) as ClothingItem[] : [];
-  for (const item of items) {
-    try { if (item.uri.startsWith('file://')) photos[item.id] = await new File(item.uri).base64(); } catch {}
-  }
-  const profileJson = storage.find(([key]) => key === 'profile')?.[1];
-  if (profileJson) {
-    try { const avatar = (JSON.parse(profileJson) as { avatar?: string }).avatar; if (avatar?.startsWith('file://')) photos['profile-avatar'] = await new File(avatar).base64(); } catch {}
-  }
-  return { format: 'tenue-du-jour', version: 1, createdAt: new Date().toISOString(), storage, photos };
-}
-
-export async function createBackupString(): Promise<string> {
-  return JSON.stringify(await buildBackup());
-}
-
-export async function exportBackup(): Promise<string> {
-  const serialized = await createBackupString();
-  const name = `habilletoi-${Date.now()}.json`;
-  let file: File;
-  if (Platform.OS === 'android') {
-    const directory = await Directory.pickDirectoryAsync();
-    file = directory.createFile(name, 'application/json');
-  } else {
-    file = new File(Paths.document, name);
-    file.create({ intermediates: true, overwrite: true });
-  }
-  file.write(serialized);
-  return file.uri;
-}
 
 export async function restoreBackupString(serialized: string): Promise<number> {
   const backup = JSON.parse(serialized) as Partial<Backup>;
@@ -68,12 +29,6 @@ export async function restoreBackupString(serialized: string): Promise<number> {
   });
   await AsyncStorage.multiSet(values);
   return values.length;
-}
-
-export async function importBackup(): Promise<number> {
-  const selected = await File.pickFileAsync({ mimeTypes: ['application/json'] });
-  if (selected.canceled || !selected.result) return 0;
-  return restoreBackupString(await selected.result.text());
 }
 
 export async function clearUserData(): Promise<void> {

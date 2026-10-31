@@ -1,7 +1,7 @@
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { useState } from 'react';
-import { Modal } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Modal } from 'react-native';
 import { useLifecycleLog } from '@/utils/lifecycleLog';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -13,6 +13,7 @@ import LoadingScreen from '@/components/loading-screen';
 import { Palette } from '@/constants/theme';
 import AuthScreen from '@/features/auth/AuthScreen';
 import { parseRecoveryLink, recoveryState } from '@/features/auth/recoveryLink';
+import { saveCloudBackup } from '@/services/cloudSync';
 import OnboardingFlow from '@/features/onboarding/OnboardingFlow';
 import { useOnboardingGate } from '@/features/onboarding/useOnboardingGate';
 
@@ -34,6 +35,14 @@ const navTheme = {
 export default function TabLayout() {
   const { ready, done, finish } = useOnboardingGate();
   useLifecycleLog('Layout racine');
+  // Compte connecté : les changements partent dans la base au lancement, toutes les 30 s et quand on quitte l'app
+  useEffect(() => {
+    const push = () => { saveCloudBackup().catch((e) => console.warn('Synchronisation :', e)); };
+    push();
+    const timer = setInterval(push, 30_000);
+    const sub = AppState.addEventListener('change', (status) => { if (status !== 'active') push(); });
+    return () => { clearInterval(timer); sub.remove(); };
+  }, []);
   // Lien « mot de passe oublié » touché alors qu'aucun écran de connexion ne l'attendait
   const linkingUrl = Linking.useLinkingURL();
   const [closedUrl, setClosedUrl] = useState<string | null>(null);

@@ -9,7 +9,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import AuroraScreen from '@/components/AuroraScreen';
 import { Palette } from '@/constants/theme';
 import {
-  createCloudAccount, isCloudSyncConfigured, requestPasswordReset, restoreCloudBackup,
+  createCloudAccount, isCloudSyncConfigured, requestPasswordReset, restoreCloudBackup, saveCloudBackup,
   setPasswordFromRecovery, signInCloudAccount,
 } from '@/services/cloudSync';
 
@@ -81,7 +81,7 @@ export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onB
           return;
         }
         await setPasswordFromRecovery(tokens, password);
-        const restored = await restoreCloudBackup().then(() => true).catch(() => false);
+        const restored = await restoreCloudBackup().then((count) => count > 0).catch(() => false);
         onDone({ restored });
       } else if (mode === 'signup') {
         const session = await createCloudAccount(email, password);
@@ -91,11 +91,12 @@ export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onB
           setMode('login');
           return;
         }
+        saveCloudBackup().catch(() => {});
         onDone({ restored: false });
       } else {
         await signInCloudAccount(email, password);
-        // Ancien utilisateur : on récupère sa sauvegarde s'il en a une
-        const restored = await restoreCloudBackup().then(() => true).catch(() => false);
+        // On récupère les données du compte sur ce téléphone
+        const restored = await restoreCloudBackup().then((count) => count > 0).catch(() => false);
         onDone({ restored });
       }
     } catch (e) {

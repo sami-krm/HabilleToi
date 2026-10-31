@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 
 import AuroraScreen from '@/components/AuroraScreen';
@@ -41,7 +41,9 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
         : await signInCloudAccount(email, password);
       if (next) {
         setSession(next); setPassword('');
-        setMessage(mode === 'signup' ? 'Compte créé. La sauvegarde est prête à être synchronisée.' : 'Connexion réussie.');
+        if (mode === 'signin' && await restoreCloudBackup().catch(() => 0)) onRestored();
+        else await saveCloudBackup().catch(() => {});
+        setMessage(mode === 'signup' ? 'Compte créé. Tes données sont maintenant enregistrées sur ton compte.' : 'Connexion réussie. Tes données sont récupérées.');
       } else {
         setMessage('Compte créé. Consulte ta boîte mail pour confirmer ton adresse, puis connecte-toi.');
         setPassword('');
@@ -53,27 +55,10 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
 
   const upload = async () => {
     setBusy(true); setError(''); setMessage('');
-    try { await saveCloudBackup(); setMessage('Sauvegarde envoyée avec le dressing, les photos, les favoris et l’historique.'); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Sauvegarde impossible.'); }
+    try { await saveCloudBackup(); setMessage('Tout est à jour sur ton compte.'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Synchronisation impossible.'); }
     finally { setBusy(false); }
   };
-
-  const restore = () => Alert.alert(
-    'Remplacer les données de ce téléphone ?',
-    'La sauvegarde en ligne remplacera le dressing, les préférences, les favoris et l’historique locaux.',
-    [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Restaurer', style: 'destructive', onPress: async () => {
-        setBusy(true); setError(''); setMessage('');
-        try {
-          const count = await restoreCloudBackup();
-          setMessage(`${count} éléments restaurés. Les photos sont incluses.`);
-          onRestored();
-        } catch (e) { setError(e instanceof Error ? e.message : 'Restauration impossible.'); }
-        finally { setBusy(false); }
-      } },
-    ],
-  );
 
   const logout = async () => {
     await signOutCloudAccount();
@@ -87,7 +72,7 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
           <View style={styles.topRow}>
             <View>
               <Text style={styles.title}>Synchronisation en ligne</Text>
-              <Text style={styles.subtitle}>Retrouve ton dressing sur un autre téléphone.</Text>
+              <Text style={styles.subtitle}>Retrouve toutes tes données en te connectant.</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
               <MaterialCommunityIcons name="close" size={26} color={Palette.text} />
@@ -101,14 +86,10 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
               <>
                 <Text style={styles.label}>Connecté·e avec</Text>
                 <Text style={styles.email}>{session.user.email}</Text>
-                <Text style={styles.helper}>La sauvegarde contient les vêtements et photos, les favoris, l’historique et les préférences.</Text>
+                <Text style={styles.helper}>Ton profil, ton dressing avec ses photos, tes favoris, ton historique et tes préférences sont enregistrés automatiquement sur ton compte. Reconnecte-toi sur n’importe quel téléphone pour tout retrouver.</Text>
                 <Pressable style={styles.button} onPress={upload} disabled={busy}>
-                  {busy ? <ActivityIndicator color={Palette.onAccent} /> : <MaterialCommunityIcons name="cloud-upload-outline" size={19} color={Palette.onAccent} />}
-                  <Text style={styles.buttonText}>Sauvegarder en ligne</Text>
-                </Pressable>
-                <Pressable style={styles.secondaryButton} onPress={restore} disabled={busy}>
-                  <MaterialCommunityIcons name="backup-restore" size={19} color={Palette.accent} />
-                  <Text style={styles.secondaryText}>Restaurer depuis le cloud</Text>
+                  {busy ? <ActivityIndicator color={Palette.onAccent} /> : <MaterialCommunityIcons name="cloud-sync-outline" size={19} color={Palette.onAccent} />}
+                  <Text style={styles.buttonText}>Synchroniser maintenant</Text>
                 </Pressable>
                 <Pressable onPress={logout} disabled={busy}><Text style={styles.link}>Se déconnecter</Text></Pressable>
               </>

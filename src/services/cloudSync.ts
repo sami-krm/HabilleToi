@@ -1,5 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
-import { createBackupString, restoreBackupString } from '@/services/backupService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { File, Paths } from 'expo-file-system';
+
+import { restoreBackupString } from '@/services/backupService';
+import type { ClothingItem } from '@/types';
 
 const PROJECT_URL = process.env.EXPO_PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
 const ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -131,6 +135,8 @@ export async function getCloudAccessToken(): Promise<string> {
 }
 
 export async function signOutCloudAccount() {
+  await saveCloudBackup().catch(() => {});
+  await AsyncStorage.removeItem(SYNC_KEY);
   const session = await getCloudSession();
   if (session && PROJECT_URL && ANON_KEY) {
     await fetch(`${PROJECT_URL}/auth/v1/logout`, {
@@ -141,31 +147,145 @@ export async function signOutCloudAccount() {
   await SecureStore.deleteItemAsync(SESSION_KEY);
 }
 
-async function storageRequest(session: CloudSession, method: 'GET' | 'PUT', body?: string) {
-  const { projectUrl, anonKey } = requireConfig();
-  const path = `${encodeURIComponent(session.user.id)}/backup.json`;
-  const response = await fetch(`${projectUrl}/storage/v1/object/${BUCKET}/${path}`, {
+const storageUrl = (path: string) => `${requireConfig().projectUrl}/storage/v1/object/${BUCKET}/${path}`;
+const photoPath = (userId: string, id: string) => `${userId}/photos/${id.replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`;
+
+function authHeaders(session: CloudSession) {
+  return { apikey: requireConfig().anonKey, Authorization: `Bearer ${session.access_token}` };
+}
+
+async function dbRequest(session: CloudSession, method: 'GET' | 'POST' | 'DELETE', query: string, body?: unknown) {
+  const response = await fetch(`${requireConfig().projectUrl}/rest/v1/${query}`, {
     method,
     headers: {
-      apikey: anonKey,
-      Authorization: `Bearer ${session.access_token}`,
-      ...(method === 'PUT' ? { 'content-type': 'application/json', 'x-upsert': 'true' } : {}),
+      ...authHeaders(session),
+      ...(method === 'POST' ? { 'content-type': 'application/json', Prefer: 'resolution=merge-duplicates' } : {}),
     },
-    ...(body === undefined ? {} : { body }),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   if (!response.ok) throw new Error(await errorMessage(response));
   return response;
 }
 
-export async function saveCloudBackup() {
-  const session = await getCloudSession();
-  if (!session) throw new Error('Connecte-toi à ton compte pour sauvegarder.');
-  await storageRequest(session, 'PUT', await createBackupString());
+// Dernier état envoyé à la base : seules les clés modifiées depuis sont renvoyées.
+const SYNC_KEY = '@sync/state';
+interface SyncState { userId: string; values: Record<string, string>; photos: Record<string, string> }
+
+async function loadSyncState(userId: string): Promise<SyncState> {
+  try {
+    const state = JSON.parse(await AsyncStorage.getItem(SYNC_KEY) ?? 'null') as SyncState | null;
+    if (state?.userId === userId) return state;
+  } catch {}
+  return { userId, values: {}, photos: {} };
 }
 
+async function readLocalData() {
+  const keys = (await AsyncStorage.getAllKeys()).filter((key) => key !== SYNC_KEY && !key.startsWith('expo-'));
+  const local: Record<string, string> = {};
+  for (const [key, value] of await AsyncStorage.multiGet(keys)) if (value !== null) local[key] = value;
+  return local;
+}
+
+/** Photos locales référencées par une donnée : vêtements du dressing et photo de profil. */
+function photoRefs(key: string, value: string): [string, string][] {
+  try {
+    if (key === '@wardrobe/items') return (JSON.parse(value) as ClothingItem[]).filter((item) => item.uri?.startsWith('file://')).map((item) => [item.id, item.uri]);
+    if (key === 'profile') {
+      const avatar = (JSON.parse(value) as { avatar?: string }).avatar;
+      return avatar?.startsWith('file://') ? [['profile-avatar', avatar]] : [];
+    }
+  } catch {}
+  return [];
+}
+
+function withLocalPhotos(key: string, value: string, uris: Map<string, string>) {
+  if (key === '@wardrobe/items') {
+    return JSON.stringify((JSON.parse(value) as ClothingItem[]).map((item) => ({ ...item, uri: uris.get(item.id) ?? item.uri })));
+  }
+  if (key === 'profile' && uris.has('profile-avatar')) return JSON.stringify({ ...JSON.parse(value), avatar: uris.get('profile-avatar') });
+  return value;
+}
+
+async function pushChanges() {
+  const session = await getCloudSession();
+  if (!session) return;
+  const state = await loadSyncState(session.user.id);
+  const local = await readLocalData();
+  const changed = Object.entries(local).filter(([key, value]) => state.values[key] !== value);
+  const removed = Object.keys(state.values).filter((key) => !(key in local));
+
+  // Une photo refusée ne bloque pas le reste : elle sera renvoyée au prochain passage
+  let photosChanged = false;
+  for (const [key, value] of Object.entries(local)) {
+    for (const [id, uri] of photoRefs(key, value)) {
+      if (state.photos[id] === uri) continue;
+      try {
+        const file = new File(uri);
+        if (!file.exists) continue;
+        const result = await file.upload(storageUrl(photoPath(session.user.id, id)), {
+          httpMethod: 'POST', mimeType: 'image/jpeg', headers: { ...authHeaders(session), 'x-upsert': 'true' },
+        });
+        if (result.status >= 300) throw new Error(`statut ${result.status} ${result.body}`);
+        state.photos[id] = uri;
+        photosChanged = true;
+      } catch (e) {
+        console.warn('Envoi d’une photo impossible :', e);
+      }
+    }
+  }
+  if (changed.length) {
+    const updatedAt = new Date().toISOString();
+    await dbRequest(session, 'POST', 'user_data', changed.map(([key, value]) => ({ user_id: session.user.id, key, value, updated_at: updatedAt })));
+  }
+  if (removed.length) {
+    await dbRequest(session, 'DELETE', `user_data?key=in.(${encodeURIComponent(removed.map((key) => `"${key}"`).join(','))})`);
+  }
+  if (!changed.length && !removed.length && !photosChanged) return;
+  for (const [key, value] of changed) state.values[key] = value;
+  for (const key of removed) delete state.values[key];
+  await AsyncStorage.setItem(SYNC_KEY, JSON.stringify(state));
+}
+
+let pushing: Promise<void> | null = null;
+
+/** Enregistre dans la base ce qui a changé sur le téléphone (sans compte connecté : ne fait rien). */
+export function saveCloudBackup() {
+  pushing ??= pushChanges().finally(() => { pushing = null; });
+  return pushing;
+}
+
+/** Récupère les données du compte sur ce téléphone, puis envoie ce qui n'existait qu'ici. Renvoie le nombre de données récupérées. */
 export async function restoreCloudBackup() {
   const session = await getCloudSession();
-  if (!session) throw new Error('Connecte-toi à ton compte pour restaurer.');
-  const response = await storageRequest(session, 'GET');
-  return restoreBackupString(await response.text());
+  if (!session) throw new Error('Connecte-toi à ton compte pour récupérer tes données.');
+  const rows = await (await dbRequest(session, 'GET', 'user_data?select=key,value')).json() as { key: string; value: string }[];
+
+  if (!rows.length) {
+    // Compte de l'ancien système : un seul fichier de sauvegarde
+    const old = await fetch(storageUrl(`${session.user.id}/backup.json`), { headers: authHeaders(session) });
+    const count = old.ok ? await restoreBackupString(await old.text()) : 0;
+    await saveCloudBackup();
+    return count;
+  }
+
+  const state = await loadSyncState(session.user.id);
+  const values: [string, string][] = [];
+  for (const { key, value } of rows) {
+    const uris = new Map<string, string>();
+    for (const [id] of photoRefs(key, value)) {
+      try {
+        const file = await File.downloadFileAsync(storageUrl(photoPath(session.user.id, id)),
+          new File(Paths.document, `synced-${id.replace(/[^a-zA-Z0-9_-]/g, '')}.jpg`), { headers: authHeaders(session), idempotent: true });
+        uris.set(id, file.uri);
+        state.photos[id] = file.uri;
+      } catch {}
+    }
+    const localValue = withLocalPhotos(key, value, uris);
+    values.push([key, localValue]);
+    state.values[key] = localValue;
+  }
+  await AsyncStorage.multiSet(values);
+  await AsyncStorage.setItem(SYNC_KEY, JSON.stringify(state));
+  await saveCloudBackup();
+  return rows.length;
 }
