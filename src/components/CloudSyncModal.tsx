@@ -7,6 +7,7 @@ import {
 import AuroraScreen from '@/components/AuroraScreen';
 import { GlassCard } from '@/components/GlassCard';
 import { Palette } from '@/constants/theme';
+import AuthScreen from '@/features/auth/AuthScreen';
 import {
   createCloudAccount, getCloudSession, isCloudSyncConfigured, restoreCloudBackup,
   saveCloudBackup, signInCloudAccount, signOutCloudAccount, type CloudSession,
@@ -25,6 +26,7 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [resetOpen, setResetOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -124,6 +126,7 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
                   <MaterialCommunityIcons name="account-plus-outline" size={19} color={Palette.accent} />
                   <Text style={styles.secondaryText}>Créer un compte</Text>
                 </Pressable>
+                <Pressable onPress={() => setResetOpen(true)} disabled={busy}><Text style={styles.link}>Mot de passe oublié ?</Text></Pressable>
               </>
             )}
             {!!message && <Text style={styles.message}>{message}</Text>}
@@ -131,6 +134,19 @@ export default function CloudSyncModal({ visible, onClose, onRestored }: Props) 
           </GlassCard>
         </ScrollView>
       </AuroraScreen>
+      {/* Sur iOS, la fenêtre doit être déclarée à l'intérieur de celle-ci pour s'ouvrir par-dessus */}
+      <Modal visible={resetOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setResetOpen(false)}>
+        <AuthScreen
+          initialMode="reset"
+          onDone={({ restored }) => {
+            setResetOpen(false); setPassword(''); setError('');
+            getCloudSession().then(setSession).catch(() => setSession(null));
+            setMessage('Mot de passe changé, tu es connecté·e.');
+            if (restored) onRestored();
+          }}
+          onSkip={() => setResetOpen(false)}
+        />
+      </Modal>
     </Modal>
   );
 }

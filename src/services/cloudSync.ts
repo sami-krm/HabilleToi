@@ -87,6 +87,28 @@ export async function signInCloudAccount(email: string, password: string) {
   return session;
 }
 
+/** Adresse où Supabase renvoie après le lien « mot de passe oublié » (à autoriser dans Authentication > URL Configuration). */
+export const RESET_REDIRECT = 'meteovetements://reset-password';
+
+/** Envoie par e-mail un lien qui rouvre l'app pour choisir un nouveau mot de passe. */
+export async function requestPasswordReset(email: string) {
+  await authRequest(`recover?redirect_to=${encodeURIComponent(RESET_REDIRECT)}`, { email: email.trim() });
+}
+
+/** Enregistre le nouveau mot de passe avec les jetons du lien reçu par e-mail, et connecte l'utilisateur. */
+export async function setPasswordFromRecovery(tokens: { access_token: string; refresh_token: string; expires_in: number }, newPassword: string) {
+  const { projectUrl, anonKey } = requireConfig();
+  const response = await fetch(`${projectUrl}/auth/v1/user`, {
+    method: 'PUT',
+    headers: { apikey: anonKey, Authorization: `Bearer ${tokens.access_token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ password: newPassword }),
+  });
+  if (!response.ok) throw new Error(await errorMessage(response));
+  const session = makeSession({ ...tokens, user: await response.json() as AuthResponse['user'] });
+  await saveSession(session);
+  return session;
+}
+
 export async function getCloudSession(): Promise<CloudSession | null> {
   const saved = await readSavedSession();
   if (!saved) return null;
