@@ -38,7 +38,7 @@ interface CardProps extends Props {
   onChoice: (direction: SwipeDirection) => void;
 }
 
-const HEART = '#7C5CFF';
+const HEART = '#8E72FF';
 const CROSS = '#FF3B4E';
 
 // Pièces principales rangées de haut en bas, comme on les porte

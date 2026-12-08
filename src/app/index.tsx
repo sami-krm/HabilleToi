@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, AppState, Image, Pressable, RefreshControl, StyleSheet, Text, View,
+  ActivityIndicator, Alert, Animated, AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 
 import { AnimatedSegmented } from '@/components/AnimatedSegmented';
@@ -11,6 +11,7 @@ import { OutfitSwipeDeck } from '@/components/OutfitSwipeDeck';
 import type { SwipeDeckHandle, SwipeDirection } from '@/components/OutfitSwipeDeck';
 import ProfileModal from '@/components/ProfileModal';
 import CityPickerModal from '@/components/CityPickerModal';
+import { GlassCard } from '@/components/GlassCard';
 import { RoundAction } from '@/components/RoundAction';
 import StylistModal from '@/components/StylistModal';
 import WeatherDetailsModal from '@/components/WeatherDetailsModal';
@@ -314,18 +315,46 @@ export default function HomeScreen() {
 
         {error && <Text style={styles.softError}>{error}</Text>}
 
-        {/* Grande température au centre, comme un solde */}
+        {/* Ville et grande température fine, sous le ciel de nuit */}
         <View style={styles.hero}>
-          <Text style={styles.heroLabel} numberOfLines={1}>{weather.city?.split(',')[0] ?? 'Ma position'} · {visual.label}</Text>
+          <Text style={styles.heroCity} numberOfLines={1}>{weather.city?.split(',')[0] ?? 'Ma position'}</Text>
           <View style={styles.heroTempRow}>
             <Text style={styles.heroTemp} numberOfLines={1} adjustsFontSizeToFit>{toUnit(weather.temperature)}</Text>
-            <Text style={styles.heroUnit}>°{profile.unit}</Text>
+            <Text style={styles.heroUnit}>°</Text>
           </View>
+          <Text style={styles.heroLabel}>{visual.label}</Text>
+          <Text style={styles.heroRange}>Max {toUnit(high)}°  ·  Min {toUnit(low)}°</Text>
           <View style={styles.heroPill}>
             <MaterialCommunityIcons name="lightbulb-on-outline" size={18} color={Palette.white} />
             <Text style={styles.heroPillText}>{advice}</Text>
           </View>
         </View>
+
+        {/* Heure par heure : une pastille par heure, la première en surbrillance */}
+        {weather.hours?.length ? (
+          <GlassCard style={styles.hoursCard}>
+            <Text style={styles.cardTitle}>{dayOffset === 0 ? 'Heure par heure' : 'Heure par heure ce jour-là'}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hoursRow}>
+              {weather.hours.map((hour, i) => {
+                const hourVisual = weatherVisual(hour.weatherCode, hour.isDay);
+                const now = i === 0 && dayOffset === 0;
+                return (
+                  <View key={`${hour.time}-${i}`} style={[styles.hourPill, now && styles.hourPillNow]}>
+                    <Text style={styles.hourTime}>{now ? 'Maint.' : `${Number(hour.time.slice(0, 2))} h`}</Text>
+                    <MaterialCommunityIcons
+                      name={hourVisual.name}
+                      size={26}
+                      color={hourVisual.color === Palette.textSecondary ? Palette.white : hourVisual.color}
+                      accessibilityLabel={hourVisual.label}
+                    />
+                    {hour.rainChance >= 30 && <Text style={styles.hourRain}>{hour.rainChance} %</Text>}
+                    <Text style={styles.hourTemp}>{toUnit(hour.temperature)}°</Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </GlassCard>
+        ) : null}
 
         {/* Actions rapides */}
         <View style={styles.actionsRow}>
@@ -424,16 +453,30 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center',
   },
 
-  hero: { alignItems: 'center', paddingTop: 48, paddingBottom: 32, gap: 10 },
-  heroLabel: { color: Palette.white, fontSize: 17, fontWeight: '500', opacity: 0.9 },
-  heroTempRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' },
-  heroTemp: { color: Palette.white, fontSize: 88, lineHeight: 96, fontWeight: '700', letterSpacing: -2, flexShrink: 1 },
-  heroUnit: { color: Palette.white, fontSize: 26, fontWeight: '700', marginBottom: 14, marginLeft: 2 },
+  hero: { alignItems: 'center', paddingTop: 36, paddingBottom: 12, gap: 2 },
+  heroCity: { color: Palette.white, fontSize: 32, fontWeight: '600', letterSpacing: -0.5 },
+  heroTempRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
+  heroTemp: { color: Palette.white, fontSize: 112, lineHeight: 120, fontWeight: '200', letterSpacing: -4, flexShrink: 1 },
+  heroUnit: { color: Palette.white, fontSize: 56, lineHeight: 72, fontWeight: '200', marginTop: 6 },
+  heroLabel: { color: Palette.textSecondary, fontSize: 19, fontWeight: '600' },
+  heroRange: { color: Palette.white, fontSize: 17, fontWeight: '600', marginTop: 2 },
   heroPill: {
-    marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%',
+    marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%',
     paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999, backgroundColor: Palette.overlay,
   },
   heroPillText: { color: Palette.white, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+
+  hoursCard: { paddingHorizontal: 0, paddingBottom: 16, gap: 12 },
+  cardTitle: { color: Palette.textSecondary, fontSize: 14, fontWeight: '600', paddingHorizontal: 18 },
+  hoursRow: { paddingHorizontal: 14, gap: 10 },
+  hourPill: {
+    width: 62, paddingVertical: 14, borderRadius: 31, alignItems: 'center', gap: 8,
+    backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+  },
+  hourPillNow: { backgroundColor: Palette.accent, borderColor: 'rgba(255,255,255,0.35)' },
+  hourTime: { color: Palette.white, fontSize: 13, fontWeight: '600' },
+  hourRain: { color: '#8FD3FF', fontSize: 11, fontWeight: '700', marginTop: -4 },
+  hourTemp: { color: Palette.white, fontSize: 17, fontWeight: '600' },
 
   actionsRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
   calendarHint: { color: Palette.accent, fontSize: 13, fontWeight: '600', marginTop: -8, textAlign: 'center' },

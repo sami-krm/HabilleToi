@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import type { Place } from '@/features/trip/tripTypes';
 import { searchPlaces } from '@/services/tripWeather';
-import type { Weather } from '../types';
+import type { HourWeather, Weather } from '../types';
 
 const LOCATION_KEY = '@app/weather-location';
 export interface SavedLocation { name: string; latitude: number; longitude: number }
@@ -31,7 +31,7 @@ export async function searchCities(query: string): Promise<SavedLocation[]> {
 export async function getWeatherAt(latitude: number, longitude: number, city?: string, dayOffset = 0): Promise<Weather> {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
     '&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m,weather_code,is_day' +
-    '&hourly=precipitation_probability,precipitation,apparent_temperature,temperature_2m' +
+    '&hourly=precipitation_probability,precipitation,apparent_temperature,temperature_2m,weather_code,is_day' +
     '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,weather_code&forecast_days=7&timezone=auto';
   let data: any;
   try {
@@ -67,7 +67,20 @@ export async function getWeatherAt(latitude: number, longitude: number, city?: s
     apparentTemperature: today ? Number(data.current.apparent_temperature) : Number(hourly.apparent_temperature[morning]),
     rainTime: rainy ? wetHour.time.slice(11, 16) : undefined,
     latitude, longitude,
+    hours: dayHours(hourly, today ? (data.current.time as string).slice(0, 13) : `${wantedDate}T06`),
   };
+}
+
+/** 24 heures à partir de `from` (« 2026-12-08T14 », heure locale du lieu). */
+function dayHours(hourly: any, from: string): HourWeather[] {
+  const start = Math.max(0, (hourly.time as string[]).findIndex((time) => time >= from));
+  return (hourly.time as string[]).slice(start, start + 24).map((time, i) => ({
+    time: time.slice(11, 16),
+    temperature: Number(hourly.temperature_2m[start + i]),
+    weatherCode: Number(hourly.weather_code[start + i]),
+    isDay: hourly.is_day[start + i] === 1,
+    rainChance: Number(hourly.precipitation_probability[start + i] ?? 0),
+  }));
 }
 
 /** Récupère la météo de la ville choisie, ou de la position courante. */

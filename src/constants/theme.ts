@@ -1,40 +1,41 @@
-// Thème sombre « néo-banque » : fond noir, dégradé violet en haut d'écran, cartes gris anthracite.
+// Thème « nuit violette » : ciel dégradé du violet à l'indigo profond, cartes en verre teinté.
 export const Palette = {
-  background: '#000000',
-  surface: '#1C1C1E',                       // cartes et listes
-  surfaceRaised: '#2C2C2E',                 // boutons ronds, puces, champs de saisie
-  surfaceSelected: '#3A3A3C',
-  border: 'rgba(255,255,255,0.06)',
+  background: '#0E0A24',                    // bas du ciel, derrière tout
+  surface: '#211A47',                       // cartes et listes (opaque : certaines s'empilent)
+  surfaceRaised: '#2D2463',                 // boutons ronds, puces, champs de saisie
+  surfaceSelected: '#3B3080',
+  border: 'rgba(255,255,255,0.10)',
   hairline: 'rgba(255,255,255,0.22)',       // fin contour des pastilles de couleur sur fond sombre
   text: '#FFFFFF',
-  textSecondary: '#9A9AA1',
-  accent: '#7C5CFF',
-  accentSoft: 'rgba(124,92,255,0.18)',
+  textSecondary: '#ADA6CF',
+  accent: '#8E72FF',
+  accentSoft: 'rgba(142,114,255,0.22)',
   success: '#34D399',
   danger: '#FF6B7A',
   warning: '#FBBF24',
   white: '#FFFFFF',
   black: '#000000',
   onAccent: '#FFFFFF',                      // texte et icônes sur fond violet ou sur « ink »
-  ink: '#3A3A3C',                           // pastille sélectionnée des sélecteurs
+  ink: '#3B3080',                           // pastille sélectionnée des sélecteurs
   shadow: '#000000',
-  overlay: 'rgba(255,255,255,0.16)',        // boutons translucides posés sur le dégradé
+  overlay: 'rgba(255,255,255,0.14)',        // boutons translucides posés sur le dégradé
   studio: '#F2F2F4',                        // fond clair des photos de vêtements, comme une fiche produit
 } as const;
 
-/** Dégradé du haut d'écran : violet lumineux qui se fond dans le noir. */
-export const HeaderGradient = 'linear-gradient(180deg, #A47BFF 0%, #6C3BF0 32%, #2A1366 62%, #000000 100%)';
-export const SoftGradient = 'linear-gradient(180deg, #3B1D8F 0%, #160A33 45%, #000000 100%)';
+/** Ciel de l'accueil : violet lumineux en haut qui descend vers la nuit. */
+export const HeaderGradient = 'linear-gradient(180deg, #5534C9 0%, #2E1B7E 32%, #18104C 64%, #0E0A24 100%)';
+/** Ciel plus sombre des autres écrans. */
+export const SoftGradient = 'linear-gradient(180deg, #2E1B7E 0%, #18104C 45%, #0E0A24 100%)';
 
-/** Carte sombre partagée (ancien style « verre »). */
+/** Carte en verre : voile blanc translucide et fin liseré clair, posé sur le ciel. */
 export const Glass = {
-  backgroundColor: Palette.surface,
+  backgroundColor: 'rgba(255,255,255,0.07)',
   borderWidth: 1,
-  borderColor: Palette.border,
+  borderColor: 'rgba(255,255,255,0.12)',
 } as const;
 
 export const Radius = {
-  card: 24,
+  card: 28,
   pill: 999,
 } as const;
 

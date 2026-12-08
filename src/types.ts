@@ -56,6 +56,16 @@ export interface Weather {
   rainTime?: string;
   latitude?: number;
   longitude?: number;
+  /** Prochaines heures (aujourd'hui) ou heures de la journée choisie, pour la bande « heure par heure ». */
+  hours?: HourWeather[];
+}
+
+export interface HourWeather {
+  time: string;           // « 14:00 »
+  temperature: number;
+  weatherCode: number;
+  isDay: boolean;
+  rainChance: number;     // %
 }
 
 /** Une tenue portée un jour donné (enregistrée dans l'historique). */

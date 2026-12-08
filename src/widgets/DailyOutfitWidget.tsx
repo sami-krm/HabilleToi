@@ -16,7 +16,7 @@ const DailyOutfitWidget = (props: DailyOutfitWidgetProps, environment: WidgetEnv
   const photoSize = small ? 40 : 64;
   // Depuis iOS 17, un widget doit déclarer son fond, sinon il affiche « Please adopt containerBackground API »
   const widgetBackground = containerBackground(
-    { type: 'linearGradient', colors: ['#3B1D8F', '#160A33', '#000000'], startPoint: { x: 0, y: 0 }, endPoint: { x: 0.4, y: 1 } },
+    { type: 'linearGradient', colors: ['#2E1B7E', '#18104C', '#0E0A24'], startPoint: { x: 0, y: 0 }, endPoint: { x: 0.4, y: 1 } },
     'widget',
   );
   const nextOutfit = () => ({ ...props, index: ((props.index ?? 0) + 1) % Math.max(1, outfits.length) });
@@ -55,7 +55,7 @@ const DailyOutfitWidget = (props: DailyOutfitWidgetProps, environment: WidgetEnv
           </VStack>
         ) : (
           <VStack spacing={4} modifiers={[frame({ maxWidth: 1000, maxHeight: 1000 })]}>
-            <Image systemName="plus" size={18} color="#9A9AA1" />
+            <Image systemName="plus" size={18} color="#ADA6CF" />
             <Text modifiers={[font({ weight: 'semibold', size: 13 }), foregroundStyle('#FFFFFF'), multilineTextAlignment('center')]}>
               Ajouter la tenue du jour
             </Text>
@@ -107,7 +107,7 @@ const DailyOutfitWidget = (props: DailyOutfitWidgetProps, environment: WidgetEnv
         </HStack>
       ) : (
         <VStack spacing={6}>
-          <Image systemName="plus" size={22} color="#9A9AA1" />
+          <Image systemName="plus" size={22} color="#ADA6CF" />
           <Text modifiers={[font({ weight: 'semibold', size: small ? 14 : 16 }), foregroundStyle('#FFFFFF'), multilineTextAlignment('center')]}>
             Ajouter la tenue du jour
           </Text>
