@@ -44,6 +44,15 @@ const DAYS: { key: string; label: string }[] = [
 const DECK_SIZE = 2; // la tenue du dessus + celle qui attend derrière
 const WIDGET_OUTFITS = 5;
 
+/** Paysage de fond de l'accueil selon la température (°C). */
+function temperatureBackground(celsius: number) {
+  if (celsius <= 0) return require('@/assets/images/home/gel.jpg');
+  if (celsius <= 10) return require('@/assets/images/home/froid.jpg');
+  if (celsius <= 20) return require('@/assets/images/home/doux.jpg');
+  if (celsius <= 28) return require('@/assets/images/home/chaud.jpg');
+  return require('@/assets/images/home/canicule.jpg');
+}
+
 export default function HomeScreen() {
   const [weather, setWeather] = useState<Weather | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -286,7 +295,7 @@ export default function HomeScreen() {
   const dayTitle = dayOffset === 0 ? 'Ta tenue du jour' : dayOffset === 1 ? 'Ta tenue de demain' : 'Ta tenue d’après-demain';
 
   return (
-    <AuroraScreen variant="hero" scrollY={scrollY}>
+    <AuroraScreen variant="hero" scrollY={scrollY} backgroundImage={temperatureBackground(weather.temperature)}>
       <Animated.ScrollView
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
