@@ -17,6 +17,7 @@ import {
 import { Palette } from '@/constants/theme';
 import { askToSignIn } from '@/features/auth/askToSignIn';
 import AuthScreen from '@/features/auth/AuthScreen';
+import { TourTarget } from '@/features/tutorial/tour';
 import ImportFromShopButton from '@/features/import/ImportFromShopButton';
 import { useCloudSession } from '@/hooks/useCloudSession';
 import { useWardrobe } from '@/hooks/useWardrobe';
@@ -347,6 +348,7 @@ export default function WardrobeScreen() {
             {visible.length !== items.length ? `pièces sur ${items.length}` : visible.length > 1 ? 'pièces' : 'pièce'}
           </Text>
         </View>
+        <TourTarget id="wardrobe-actions">
         <View style={styles.roundActions}>
           <RoundAction icon="camera" label="Photo" onPress={() => ifSignedIn(() => pickImage('camera'))} />
           <RoundAction icon="image-multiple" label="Galerie" onPress={() => ifSignedIn(() => pickImage('library'))} />
@@ -354,9 +356,11 @@ export default function WardrobeScreen() {
           <ImportFromShopButton onImported={reload} guard={(open) => () => ifSignedIn(open)} />
           <RoundAction icon="chart-donut" label="Stats" onPress={showStats} />
         </View>
+        </TourTarget>
       </View>
 
       {/* Onglets de catégories */}
+      <TourTarget id="wardrobe-tabs">
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -373,6 +377,7 @@ export default function WardrobeScreen() {
           );
         })}
       </ScrollView>
+      </TourTarget>
 
       {/* Barre de filtres */}
       <View style={styles.filterBar}>

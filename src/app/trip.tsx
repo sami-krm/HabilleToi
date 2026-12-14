@@ -15,6 +15,7 @@ import { generatePacking } from '@/services/packingGenerator';
 import { diffDays, formatShort } from '@/services/tripDates';
 import { getTripWeather, TripWeatherError } from '@/services/tripWeather';
 import { loadTrips, saveTrips } from '@/storage/tripStorage';
+import { TourTarget } from '@/features/tutorial/tour';
 
 type Screen = { name: 'list' } | { name: 'form' } | { name: 'result'; id: string };
 
@@ -134,9 +135,11 @@ export default function TripScreen() {
               <Text style={styles.heroCount}>{trips.length}</Text>
               <Text style={styles.heroSub}>{trips.length > 1 ? 'voyages prévus' : 'voyage prévu'}</Text>
             </View>
-            <View style={styles.roundActions}>
-              <RoundAction icon="plus" label="Nouvelle valise" onPress={() => setScreen({ name: 'form' })} />
-            </View>
+            <TourTarget id="trip-new">
+              <View style={styles.roundActions}>
+                <RoundAction icon="plus" label="Nouvelle valise" onPress={() => setScreen({ name: 'form' })} />
+              </View>
+            </TourTarget>
           </View>
         }
         ListEmptyComponent={

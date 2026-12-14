@@ -5,6 +5,7 @@ import AuroraScreen from '@/components/AuroraScreen';
 import { Glass, Palette } from '@/constants/theme';
 import FavoritesView from '@/features/outfits/FavoritesView';
 import HistoryView from '@/features/outfits/HistoryView';
+import { TourTarget } from '@/features/tutorial/tour';
 
 type Segment = 'favorites' | 'history';
 
@@ -19,6 +20,7 @@ export default function OutfitsScreen() {
 
   return (
     <AuroraScreen>
+      <TourTarget id="outfits-tabs">
       <View style={styles.segmented}>
         {SEGMENTS.map((s) => {
           const active = segment === s.key;
@@ -33,6 +35,7 @@ export default function OutfitsScreen() {
           );
         })}
       </View>
+      </TourTarget>
 
       {/* Une seule vue montée à la fois : elle recharge ses données à chaque affichage */}
       {segment === 'favorites' ? <FavoritesView /> : <HistoryView />}

@@ -15,7 +15,7 @@ import { GlassCard } from '@/components/GlassCard';
 import { RoundAction } from '@/components/RoundAction';
 import StylistModal from '@/components/StylistModal';
 import WeatherDetailsModal from '@/components/WeatherDetailsModal';
-import TutorialModal, { shouldShowTutorial } from '@/features/tutorial/TutorialModal';
+import { shouldShowTutorial, startTour, TourTarget } from '@/features/tutorial/tour';
 import { STYLE_OPTIONS } from '@/constants/clothing';
 import { Palette } from '@/constants/theme';
 import MorningReminderModal from '@/features/notifications/MorningReminderModal';
@@ -64,7 +64,6 @@ export default function HomeScreen() {
   const [cityOpen, setCityOpen] = useState(false);
   const [stylistOpen, setStylistOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [dayOffset, setDayOffset] = useState(0);
   const [calendarHint, setCalendarHint] = useState<Style | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -72,6 +71,7 @@ export default function HomeScreen() {
   const [comfortBias, setComfortBias] = useState(0);
   const seenRef = useRef<Set<string>>(new Set());
   const deckRef = useRef<SwipeDeckHandle>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const hasWeatherRef = useRef(false);
   const calendarStyleRef = useRef<Style | null>(null);
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -90,7 +90,7 @@ export default function HomeScreen() {
   );
   useEffect(() => { loadOutfitPreferences().then(setPreferences); }, []);
   // Tuto de présentation : une seule fois, à la première ouverture de l'accueil
-  useEffect(() => { shouldShowTutorial().then((show) => show && setTutorialOpen(true)); }, []);
+  useEffect(() => { shouldShowTutorial().then((show) => show && startTour()); }, []);
   useEffect(() => {
     loadComfortFeedback().then((entries) => {
       if (!entries.length) return;
@@ -297,6 +297,7 @@ export default function HomeScreen() {
   return (
     <AuroraScreen variant="hero" scrollY={scrollY} backgroundImage={temperatureBackground(weather.temperature)}>
       <Animated.ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -305,11 +306,13 @@ export default function HomeScreen() {
       >
         {/* En-tête : profil, recherche de ville, rappel et favoris */}
         <View style={styles.header}>
-          <Pressable style={styles.avatarBtn} onPress={() => setProfileOpen(true)} accessibilityLabel="Mon profil">
-            {profile.avatar
-              ? <Image source={{ uri: profile.avatar }} style={styles.avatar} />
-              : <MaterialCommunityIcons name="account" size={26} color={Palette.white} />}
-          </Pressable>
+          <TourTarget id="home-profile" onActivate={() => scrollRef.current?.scrollTo({ y: 0 })}>
+            <Pressable style={styles.avatarBtn} onPress={() => setProfileOpen(true)} accessibilityLabel="Mon profil">
+              {profile.avatar
+                ? <Image source={{ uri: profile.avatar }} style={styles.avatar} />
+                : <MaterialCommunityIcons name="account" size={26} color={Palette.white} />}
+            </Pressable>
+          </TourTarget>
           <Pressable style={styles.search} onPress={() => setCityOpen(true)} accessibilityLabel="Changer de ville">
             <MaterialCommunityIcons name="magnify" size={22} color={Palette.white} />
             <Text style={styles.searchText} numberOfLines={1}>Ville</Text>
@@ -325,6 +328,7 @@ export default function HomeScreen() {
         {error && <Text style={styles.softError}>{error}</Text>}
 
         {/* Ville et grande température fine, sous le ciel de nuit */}
+        <TourTarget id="home-weather" onActivate={() => scrollRef.current?.scrollTo({ y: 0 })}>
         <View style={styles.hero}>
           <Text style={styles.heroCity} numberOfLines={1}>{weather.city?.split(',')[0] ?? 'Ma position'}</Text>
           <View style={styles.heroTempRow}>
@@ -339,8 +343,11 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        </TourTarget>
+
         {/* Heure par heure : une pastille par heure, la première en surbrillance */}
         {weather.hours?.length ? (
+          <TourTarget id="home-hours">
           <GlassCard style={styles.hoursCard}>
             <Text style={styles.cardTitle}>{dayOffset === 0 ? 'Heure par heure' : 'Heure par heure ce jour-là'}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hoursRow}>
@@ -353,7 +360,7 @@ export default function HomeScreen() {
                     <MaterialCommunityIcons
                       name={hourVisual.name}
                       size={26}
-                      color={hourVisual.color === Palette.textSecondary ? Palette.white : hourVisual.color}
+                      color={now || hourVisual.color === Palette.textSecondary ? Palette.white : hourVisual.color}
                       accessibilityLabel={hourVisual.label}
                     />
                     {hour.rainChance >= 30 && <Text style={styles.hourRain}>{hour.rainChance} %</Text>}
@@ -363,14 +370,17 @@ export default function HomeScreen() {
               })}
             </ScrollView>
           </GlassCard>
+          </TourTarget>
         ) : null}
 
         {/* Actions rapides */}
+        <TourTarget id="home-actions">
         <View style={styles.actionsRow}>
           <RoundAction icon="creation" label="Styliste" onPress={() => setStylistOpen(true)} />
           <RoundAction icon="information-variant" label="Plus d’infos" onPress={() => setDetailsOpen(true)} />
           <RoundAction icon="autorenew" label="Nouvelle série" onPress={resetDeck} />
         </View>
+        </TourTarget>
 
         <AnimatedSegmented options={DAYS} value={String(dayOffset)} onChange={(key) => setDayOffset(Number(key))} />
         <AnimatedSegmented options={STYLE_OPTIONS} value={occasion} onChange={setOccasion} />
@@ -392,6 +402,7 @@ export default function HomeScreen() {
               caption={`${toUnit(weather.temperature)}° · ${STYLE_OPTIONS.find((o) => o.key === occasion)?.label ?? ''}`}
               weatherIcon={visual.name}
             />
+            <TourTarget id="home-outfit" onActivate={() => scrollRef.current?.scrollToEnd()}>
             <View style={styles.swipeRow}>
               <Pressable style={styles.swipeBtn} onPress={() => deckRef.current?.swipe('left')} accessibilityLabel="Passer cette tenue">
                 <MaterialCommunityIcons name="close" size={26} color={Palette.text} />
@@ -408,8 +419,10 @@ export default function HomeScreen() {
                 <MaterialCommunityIcons name="heart" size={26} color={Palette.onAccent} />
               </Pressable>
             </View>
+            </TourTarget>
           </>
         ) : (
+          <TourTarget id="home-outfit" onActivate={() => scrollRef.current?.scrollToEnd()}>
           <View style={styles.emptyBox}>
             <MaterialCommunityIcons name="hanger" size={36} color={Palette.textSecondary} />
             <Text style={styles.emptyText}>
@@ -419,6 +432,7 @@ export default function HomeScreen() {
               <Text style={styles.primaryBtnText}>Revoir les tenues</Text>
             </Pressable>
           </View>
+          </TourTarget>
         )}
       </Animated.ScrollView>
 
@@ -429,10 +443,10 @@ export default function HomeScreen() {
         profile={profile}
         update={updateProfile}
         onDataRestored={() => { reload(); reloadHistory(); }}
-        onShowTutorial={() => { setProfileOpen(false); setTutorialOpen(true); }}
+        // Laisse le profil se refermer avant d'ouvrir le tuto par-dessus l'app
+        onShowTutorial={() => { setProfileOpen(false); setTimeout(startTour, 600); }}
       />
       <CityPickerModal visible={cityOpen} onClose={() => setCityOpen(false)} onSelect={chooseCity} />
-      <TutorialModal visible={tutorialOpen} onClose={() => setTutorialOpen(false)} />
       <WeatherDetailsModal visible={detailsOpen} onClose={() => setDetailsOpen(false)} weather={weather} unit={profile.unit} advice={advice} />
       <StylistModal visible={stylistOpen} onClose={() => setStylistOpen(false)} items={items} weather={weather} />
     </AuroraScreen>

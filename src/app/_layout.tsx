@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import AppTabs from '@/components/app-tabs';
+import { TourOverlay } from '@/features/tutorial/tour';
 import LoadingScreen from '@/components/loading-screen';
 import { Palette } from '@/constants/theme';
 import AuthScreen from '@/features/auth/AuthScreen';
@@ -62,6 +63,7 @@ export default function TabLayout() {
       <ThemeProvider value={navTheme}>
         <StatusBar style="light" />
         {!ready ? <LoadingScreen /> : done ? <AppTabs key={dataVersion} /> : <OnboardingFlow onFinish={finish} />}
+        <TourOverlay />
         <Modal visible={!!recoveryUrl} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeRecovery}>
           {recoveryUrl && <AuthScreen initialMode="reset" recoveryUrl={recoveryUrl} onDone={closeRecovery} onSkip={closeRecovery} />}
         </Modal>
