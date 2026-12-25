@@ -1,85 +1,87 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Animated, AppState, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
+  Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnimatedSegmented } from '@/components/AnimatedSegmented';
-import AuroraScreen from '@/components/AuroraScreen';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import CityPickerModal from '@/components/CityPickerModal';
+import { ListRow } from '@/components/ListRow';
+import LoadingScreen from '@/components/loading-screen';
+import { OutfitBoard } from '@/components/OutfitBoard';
 import { OutfitSwipeDeck } from '@/components/OutfitSwipeDeck';
 import type { SwipeDeckHandle, SwipeDirection } from '@/components/OutfitSwipeDeck';
 import ProfileModal from '@/components/ProfileModal';
-import CityPickerModal from '@/components/CityPickerModal';
-import { GlassCard } from '@/components/GlassCard';
-import { RoundAction } from '@/components/RoundAction';
 import StylistModal from '@/components/StylistModal';
 import WeatherDetailsModal from '@/components/WeatherDetailsModal';
+import WeeklyPlanModal from '@/components/WeeklyPlanModal';
+import { TYPE_LABELS } from '@/constants/clothing';
+import { Palette, Radius, TabBarSpace, Type } from '@/constants/theme';
+import { HourStrip } from '@/features/home/HourStrip';
+import { hookPosition, OccasionRail } from '@/features/home/OccasionRail';
+import { HEADER_HEIGHT, WeatherHeader } from '@/features/home/WeatherHeader';
 import { shouldShowTutorial, startTour, TourTarget } from '@/features/tutorial/tour';
-import { STYLE_OPTIONS } from '@/constants/clothing';
-import { Palette } from '@/constants/theme';
-import MorningReminderModal from '@/features/notifications/MorningReminderModal';
 import { useHistory } from '@/hooks/useHistory';
 import { useProfile } from '@/hooks/useProfile';
 import { useWardrobe } from '@/hooks/useWardrobe';
+import { daysAgo } from '@/services/historyUtils';
 import { generateOutfit, outfitSignature } from '@/services/outfitGenerator';
 import { refreshMorningReminders } from '@/services/morningReminder';
 import { getCurrentWeather, saveLocation, WeatherError, type SavedLocation } from '@/services/weatherService';
-import { weatherSymbol, weatherVisual } from '@/services/weatherIcon';
+import { weatherAdvice } from '@/services/weatherAdvice';
+import { weatherSymbol } from '@/services/weatherIcon';
 import { findCalendarOccasion } from '@/services/calendarOccasion';
 import { updateDailyOutfitWidget } from '@/widgets/updateDailyOutfitWidget';
 import { loadFavorites, loadHistory, saveFavorites } from '@/storage/wardrobeStorage';
 import {
   loadComfortFeedback, loadLaundryThresholds, loadOutfitPreferences, recordOutfitPreference, saveComfortFeedback,
-  type OutfitPreferences,
+  type ComfortEntry, type OutfitPreferences,
 } from '@/storage/preferences';
 import type { ComfortFeedback, Outfit, Style, Weather } from '@/types';
 
-const DAYS: { key: string; label: string }[] = [
-  { key: '0', label: 'Aujourd’hui' },
-  { key: '1', label: 'Demain' },
-  { key: '2', label: 'Après-demain' },
-];
-
+const HOUR = 3_600_000;
 const DECK_SIZE = 2; // la tenue du dessus + celle qui attend derrière
 const WIDGET_OUTFITS = 5;
 
-/** Paysage de fond de l'accueil selon la température (°C). */
-function temperatureBackground(celsius: number) {
-  if (celsius <= 0) return require('@/assets/images/home/gel.jpg');
-  if (celsius <= 10) return require('@/assets/images/home/froid.jpg');
-  if (celsius <= 20) return require('@/assets/images/home/doux.jpg');
-  if (celsius <= 28) return require('@/assets/images/home/chaud.jpg');
-  return require('@/assets/images/home/canicule.jpg');
-}
-
 export default function HomeScreen() {
   const [weather, setWeather] = useState<Weather | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; needsCity: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [occasion, setOccasion] = useState<Style>('casual');
+  const [chosenOccasion, setOccasion] = useState<Style | null>(null); // null : le style du quotidien, choisi dans le profil
   const [queue, setQueue] = useState<Outfit[]>([]);
-  const [reminderOpen, setReminderOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
   const [stylistOpen, setStylistOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
   const [dayOffset, setDayOffset] = useState(0);
   const [calendarHint, setCalendarHint] = useState<Style | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [preferences, setPreferences] = useState<OutfitPreferences>({ liked: {}, rejected: {} });
-  const [comfortBias, setComfortBias] = useState(0);
+  const [comfort, setComfort] = useState<ComfortEntry[]>([]);
+  const [changing, setChanging] = useState(false); // on veut une autre tenue que celle déjà portée aujourd'hui
+  const [scrolled, setScrolled] = useState(false); // le paysage est sorti de l'écran
+  const [dealt, setDealt] = useState(false); // les premières tenues sont tirées
   const seenRef = useRef<Set<string>>(new Set());
   const deckRef = useRef<SwipeDeckHandle>(null);
   const scrollRef = useRef<ScrollView>(null);
   const hasWeatherRef = useRef(false);
   const calendarStyleRef = useRef<Style | null>(null);
-  const [scrollY] = useState(() => new Animated.Value(0));
+  const focused = useIsFocused();
+  const { height } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
 
   const { items, reload, setClean } = useWardrobe();
-  const { entries: history, reload: reloadHistory, addWorn } = useHistory();
+  const { entries: history, reload: reloadHistory, addWorn, removeEntry } = useHistory();
   const { profile, update: updateProfile } = useProfile();
 
+  const occasion = chosenOccasion ?? profile.style;
   const outfit = queue[0] ?? null;
 
   useFocusEffect(
@@ -89,22 +91,23 @@ export default function HomeScreen() {
     }, [reload, reloadHistory]),
   );
   useEffect(() => { loadOutfitPreferences().then(setPreferences); }, []);
-  // Tuto de présentation : une seule fois, à la première ouverture de l'accueil
-  useEffect(() => { shouldShowTutorial().then((show) => show && startTour()); }, []);
-  useEffect(() => {
-    loadComfortFeedback().then((entries) => {
-      if (!entries.length) return;
-      const recent = entries.slice(0, 12);
-      setComfortBias(recent.reduce((sum, entry) => sum + (entry.feedback === 'too_cold' ? -1 : entry.feedback === 'too_hot' ? 1 : 0), 0) / recent.length * 3);
-    });
-  }, []);
+  // Tuto de présentation : une seule fois, quand l'écran est affiché (pas par-dessus la demande de position)
+  useEffect(() => { if (dealt) shouldShowTutorial().then((show) => show && startTour()); }, [dealt]);
+  useEffect(() => { loadComfortFeedback().then(setComfort); }, []);
+  // Moyenne des derniers ressentis : négatif si l'on a souvent eu froid, positif si l'on a eu chaud
+  const recentComfort = comfort.slice(0, 12);
+  const comfortBias = recentComfort.length
+    ? recentComfort.reduce((sum, { feedback }) => sum + (feedback === 'too_cold' ? -1 : feedback === 'too_hot' ? 1 : 0), 0) / recentComfort.length * 3
+    : 0;
+  // Degrés ajoutés à la météo pour cette personne : la tenue et le conseil s'accordent
+  const feltOffset = (profile.cold === 'frileux' ? -4 : profile.cold === 'chaud' ? 4 : 0) + comfortBias;
 
   useEffect(() => {
     let active = true;
     const previousStyle = calendarStyleRef.current;
     if (!profile.calendarEnabled) {
       calendarStyleRef.current = null;
-      if (previousStyle) setOccasion((current) => current === previousStyle ? profile.style : current);
+      if (previousStyle) setOccasion((current) => current === previousStyle ? null : current);
       return () => { active = false; };
     }
 
@@ -119,14 +122,13 @@ export default function HomeScreen() {
       } else {
         calendarStyleRef.current = null;
         setCalendarHint(null);
-        if (previousStyle) setOccasion((current) => current === previousStyle ? profile.style : current);
+        if (previousStyle) setOccasion((current) => current === previousStyle ? null : current);
       }
     }).catch(() => {
       if (active) setCalendarHint(null);
     });
     return () => { active = false; };
-  }, [dayOffset, profile.calendarEnabled, profile.style]);
-
+  }, [dayOffset, profile.calendarEnabled]);
 
   const loadWeather = useCallback(async () => {
     if (!hasWeatherRef.current) setLoading(true);
@@ -135,7 +137,8 @@ export default function HomeScreen() {
       setWeather(await getCurrentWeather(dayOffset));
       hasWeatherRef.current = true;
     } catch (e) {
-      setError(e instanceof WeatherError ? e.message : 'Erreur inattendue.');
+      const known = e instanceof WeatherError;
+      setError({ message: known ? e.message : 'Erreur inattendue.', needsCity: known && e.code === 'NO_POSITION' });
     } finally {
       setLoading(false);
     }
@@ -166,11 +169,15 @@ export default function HomeScreen() {
   /** Tire une nouvelle tenue absente de `seen`, et l'y ajoute. */
   const drawFrom = useCallback((seen: Set<string>): Outfit | null => {
     if (!weather) return null;
-    const coldOffset = profile.cold === 'frileux' ? -4 : profile.cold === 'chaud' ? 4 : 0;
-    const next = generateOutfit(items, { ...weather, temperature: weather.temperature + coldOffset + comfortBias }, occasion, seen, history, preferences);
+    const felt = {
+      ...weather,
+      temperature: weather.temperature + feltOffset,
+      hours: weather.hours?.map((hour) => ({ ...hour, temperature: hour.temperature + feltOffset })),
+    };
+    const next = generateOutfit(items, felt, occasion, seen, history, preferences);
     if (next) seen.add(outfitSignature(next.items));
     return next;
-  }, [history, items, occasion, weather, preferences, profile.cold, comfortBias]);
+  }, [history, items, occasion, weather, preferences, feltOffset]);
 
   /** Tire une nouvelle tenue jamais vue dans cette série. */
   const draw = useCallback(() => drawFrom(seenRef.current), [drawFrom]);
@@ -204,7 +211,8 @@ export default function HomeScreen() {
       fresh.push(next);
     }
     setQueue(fresh);
-  }, [draw]);
+    if (weather) setDealt(true);
+  }, [draw, weather]);
 
   // Nouvelle série quand la météo, l'occasion, le dressing ou l'historique changent
   useEffect(() => {
@@ -234,209 +242,179 @@ export default function HomeScreen() {
     }
   }, [addFavorite, draw, queue]);
 
-  // Tenue portée : historique, puis on demande si les vêtements vont au sale
+  // ---------- Tenue portée ----------
+  // Celle choisie aujourd'hui reste affichée : on peut rouvrir l'app et la retrouver
+  const worn = dayOffset === 0 ? history.find((entry) => daysAgo(entry.wornAt) === 0) : undefined;
+  const wornItems = worn ? worn.itemIds.flatMap((id) => items.find((item) => item.id === id) ?? []) : [];
+  const showWorn = wornItems.length > 0 && !changing;
+
   const markWorn = async () => {
     if (!outfit) return;
     const ids = outfit.items.map((i) => i.id);
-    const now = Date.now();
+    if (worn) {
+      // On a changé d'avis : l'autre tenue n'a pas été portée, ses pièces envoyées au sale reviennent
+      await removeEntry(worn.id);
+      const unworn = wornItems.filter((item) => !item.clean && !ids.includes(item.id)).map((item) => item.id);
+      if (unworn.length) await setClean(unworn, true);
+    }
     await addWorn(ids);
     const [thresholds, allHistory] = await Promise.all([loadLaundryThresholds(), loadHistory()]);
     const dirtyIds = outfit.items.filter((item) => allHistory.filter((entry) => entry.itemIds.includes(item.id) && entry.wornAt > (item.lastWashedAt ?? 0)).length >= thresholds[item.type]).map((item) => item.id);
     if (dirtyIds.length) await setClean(dirtyIds, false);
-    const recordFeedback = (comfort: ComfortFeedback) => {
-      saveComfortFeedback({ wornAt: now, feedback: comfort, temperature: weather?.temperature ?? 20 }).catch(() => { });
-      setComfortBias((bias) => Math.max(-5, Math.min(5, bias + (comfort === 'too_cold' ? -1 : comfort === 'too_hot' ? 1 : 0))));
-    };
-    Alert.alert('Comment était ta tenue ?', 'Ton retour aide à ajuster les prochaines recommandations.', [
-      { text: 'Trop chaud', onPress: () => recordFeedback('too_hot') },
-      { text: 'Bien', onPress: () => recordFeedback('good') },
-      { text: 'Trop froid', onPress: () => recordFeedback('too_cold') },
-    ]);
+    setChanging(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  };
+
+  // On demande le ressenti une fois la tenue vraiment portée (4 h après), et jusqu'au lendemain
+  const [openedAt] = useState(Date.now);
+  const toRate = history.find(({ wornAt }) => openedAt - wornAt > 4 * HOUR && openedAt - wornAt < 36 * HOUR);
+  const askComfort = toRate && !comfort.some((entry) => entry.wornAt === toRate.wornAt);
+  const answerComfort = (wornAt: number, feedback: ComfortFeedback) => {
+    const entry = { wornAt, feedback, temperature: weather?.temperature ?? 20 };
+    setComfort((entries) => [entry, ...entries]);
+    saveComfortFeedback(entry).catch(() => {});
   };
 
   // ---------- Rendu ----------
-  if (loading) {
+  // On attend aussi les premières tenues : sinon « Tu as tout vu » clignote au lancement
+  if (!weather || !dealt) {
     return (
-      <AuroraScreen variant="hero">
-        <View style={styles.center}><ActivityIndicator size="large" color={Palette.white} /></View>
-      </AuroraScreen>
-    );
-  }
-  if (!weather) {
-    return (
-      <AuroraScreen variant="hero">
-        <View style={styles.center}>
-          <MaterialCommunityIcons name="weather-cloudy-alert" size={48} color={Palette.white} />
-          <Text style={styles.error}>{error ?? 'Météo indisponible.'}</Text>
-          <Pressable style={styles.primaryBtn} onPress={loadWeather}>
-            <Text style={styles.primaryBtnText}>Réessayer</Text>
-          </Pressable>
-          <Pressable onPress={() => setCityOpen(true)} hitSlop={10}>
-            <Text style={styles.link}>Choisir une ville manuellement</Text>
-          </Pressable>
-        </View>
+      <LoadingScreen>
+        {!loading && !weather && (
+          <>
+            <Text style={styles.waitingText}>{error?.message ?? 'Météo indisponible.'}</Text>
+            {/* Sans position, réessayer ne change rien : la ville passe en premier */}
+            <View style={[styles.waitingButtons, error?.needsCity && styles.cityFirst]}>
+              <Button label="Réessayer" kind={error?.needsCity ? 'veil' : 'sun'} onPress={loadWeather} />
+              <Button label="Choisir une ville" kind={error?.needsCity ? 'sun' : 'veil'} onPress={() => setCityOpen(true)} />
+            </View>
+          </>
+        )}
         <CityPickerModal visible={cityOpen} onClose={() => setCityOpen(false)} onSelect={chooseCity} />
-      </AuroraScreen>
+      </LoadingScreen>
     );
   }
 
-  // Icône du temps (soleil, nuage, pluie...) d'après le code météo
-  const visual = weatherVisual(weather.weatherCode, weather.isDay ?? true);
-
-  // Températures affichées selon l'unité choisie dans le profil
   const toUnit = (t: number) => Math.round(profile.unit === 'F' ? t * 9 / 5 + 32 : t);
-  const low = weather.minTemperature ?? weather.temperature;
-  const high = weather.maxTemperature ?? weather.temperature;
-  const advice = weather.rainTime
-    ? `Prends une veste légère : pluie vers ${weather.rainTime}.`
-    : low < 12 ? 'Prends une veste chaude pour ce matin.'
-      : high > 22 ? 'Une tenue légère devrait suffire cet après-midi.'
-        : 'Une veste légère peut être utile ce matin.';
-  const dayTitle = dayOffset === 0 ? 'Ta tenue du jour' : dayOffset === 1 ? 'Ta tenue de demain' : 'Ta tenue d’après-demain';
+  const advice = weatherAdvice(weather, feltOffset);
+  const name = profile.name.trim();
+  const cardHeight = Math.max(250, Math.min(380, Math.round(height * 0.36)));
+  const dirtyCount = items.filter((item) => !item.clean).length;
+  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0 });
 
   return (
-    <AuroraScreen variant="hero" scrollY={scrollY} backgroundImage={temperatureBackground(weather.temperature)}>
-      <Animated.ScrollView
+    <View style={styles.root}>
+      {focused && <StatusBar style={scrolled ? 'auto' : 'light'} />}
+      <ScrollView
         ref={scrollRef}
-        contentContainerStyle={styles.container}
+        contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true })}
+        scrollEventThrottle={32}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y > HEADER_HEIGHT + top / 2)}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Palette.white} />}
       >
-        {/* En-tête : profil, recherche de ville, rappel et favoris */}
-        <View style={styles.header}>
-          <TourTarget id="home-profile" onActivate={() => scrollRef.current?.scrollTo({ y: 0 })}>
-            <Pressable style={styles.avatarBtn} onPress={() => setProfileOpen(true)} accessibilityLabel="Mon profil">
-              {profile.avatar
-                ? <Image source={{ uri: profile.avatar }} style={styles.avatar} />
-                : <MaterialCommunityIcons name="account" size={26} color={Palette.white} />}
-            </Pressable>
+        <View style={styles.aboveSky} />
+        <WeatherHeader
+          weather={weather}
+          toUnit={toUnit}
+          advice={name ? `${name}, ${advice.charAt(0).toLowerCase()}${advice.slice(1)}` : advice}
+          dayOffset={dayOffset}
+          onDayChange={setDayOffset}
+          avatar={profile.avatar}
+          onCity={() => setCityOpen(true)}
+          onProfile={() => setProfileOpen(true)}
+          onDetails={() => setDetailsOpen(true)}
+          onTour={scrollToTop}
+        />
+
+        <View style={styles.page}>
+          <TourTarget id="home-occasion" onActivate={scrollToTop}>
+            <OccasionRail value={occasion} onChange={setOccasion} />
           </TourTarget>
-          <Pressable style={styles.search} onPress={() => setCityOpen(true)} accessibilityLabel="Changer de ville">
-            <MaterialCommunityIcons name="magnify" size={22} color={Palette.white} />
-            <Text style={styles.searchText} numberOfLines={1}>Ville</Text>
-          </Pressable>
-          <Pressable style={styles.iconBtn} onPress={() => setReminderOpen(true)} hitSlop={6} accessibilityLabel="Rappel du matin">
-            <MaterialCommunityIcons name="bell" size={21} color={Palette.white} />
-          </Pressable>
-          <Pressable style={styles.iconBtn} onPress={() => router.push('/outfits')} hitSlop={6} accessibilityLabel="Mes tenues">
-            <MaterialCommunityIcons name="star" size={21} color={Palette.white} />
-          </Pressable>
-        </View>
 
-        {error && <Text style={styles.softError}>{error}</Text>}
+          <TourTarget id="home-outfit" onActivate={scrollToTop}>
+            {showWorn ? (
+              <OutfitBoard items={wornItems.map((item) => ({ ...item, clean: true }))} style={{ height: cardHeight }} />
+            ) : outfit ? (
+              <OutfitSwipeDeck
+                ref={deckRef}
+                outfit={outfit}
+                hasNext={queue.length > 1}
+                onSwipe={handleSwipe}
+                height={cardHeight}
+                hookAt={hookPosition(occasion)}
+              />
+            ) : (
+              <View style={[styles.empty, { height: cardHeight }]}>
+                <Text style={styles.emptyTitle}>{items.length === 0 ? 'Ton dressing est vide' : 'Tu as tout vu'}</Text>
+                <Text style={styles.emptyText}>
+                  {items.length === 0
+                    ? 'Ajoute un haut, un bas et des chaussures : ta première tenue apparaîtra ici.'
+                    : dirtyCount > 0
+                      ? `${dirtyCount} pièce${dirtyCount > 1 ? 's sont' : ' est'} à laver. Une fois propre${dirtyCount > 1 ? 's' : ''}, d’autres tenues seront possibles.`
+                      : 'Ajoute des vêtements pour varier, ou reprends les tenues déjà passées.'}
+                </Text>
+                {items.length > 0 && <Button label="Revoir les tenues" kind="soft" onPress={resetDeck} />}
+                <Button label={items.length === 0 ? 'Ajouter mes vêtements' : 'Ouvrir le dressing'} onPress={() => router.navigate('/wardrobe')} />
+              </View>
+            )}
 
-        {/* Ville et grande température fine, sous le ciel de nuit */}
-        <TourTarget id="home-weather" onActivate={() => scrollRef.current?.scrollTo({ y: 0 })}>
-        <View style={styles.hero}>
-          <Text style={styles.heroCity} numberOfLines={1}>{weather.city?.split(',')[0] ?? 'Ma position'}</Text>
-          <View style={styles.heroTempRow}>
-            <Text style={styles.heroTemp} numberOfLines={1} adjustsFontSizeToFit>{toUnit(weather.temperature)}</Text>
-            <Text style={styles.heroUnit}>°</Text>
-          </View>
-          <Text style={styles.heroLabel}>{visual.label}</Text>
-          <Text style={styles.heroRange}>Max {toUnit(high)}°  ·  Min {toUnit(low)}°</Text>
-          <View style={styles.heroPill}>
-            <MaterialCommunityIcons name="lightbulb-on-outline" size={18} color={Palette.white} />
-            <Text style={styles.heroPillText}>{advice}</Text>
-          </View>
-        </View>
-
-        </TourTarget>
-
-        {/* Heure par heure : une pastille par heure, la première en surbrillance */}
-        {weather.hours?.length ? (
-          <TourTarget id="home-hours">
-          <GlassCard style={styles.hoursCard}>
-            <Text style={styles.cardTitle}>{dayOffset === 0 ? 'Heure par heure' : 'Heure par heure ce jour-là'}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hoursRow}>
-              {weather.hours.map((hour, i) => {
-                const hourVisual = weatherVisual(hour.weatherCode, hour.isDay);
-                const now = i === 0 && dayOffset === 0;
-                return (
-                  <View key={`${hour.time}-${i}`} style={[styles.hourPill, now && styles.hourPillNow]}>
-                    <Text style={styles.hourTime}>{now ? 'Maint.' : `${Number(hour.time.slice(0, 2))} h`}</Text>
-                    <MaterialCommunityIcons
-                      name={hourVisual.name}
-                      size={26}
-                      color={now || hourVisual.color === Palette.textSecondary ? Palette.white : hourVisual.color}
-                      accessibilityLabel={hourVisual.label}
-                    />
-                    {hour.rainChance >= 30 && <Text style={styles.hourRain}>{hour.rainChance} %</Text>}
-                    <Text style={styles.hourTemp}>{toUnit(hour.temperature)}°</Text>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </GlassCard>
+            {showWorn ? (
+              <View style={styles.actions}>
+                <MaterialCommunityIcons name="check-circle" size={28} color={Palette.sun} />
+                <Text style={styles.worn} numberOfLines={1} adjustsFontSizeToFit>Portée aujourd’hui</Text>
+                <Button label="Changer" kind="soft" onPress={() => setChanging(true)} />
+              </View>
+            ) : outfit && (
+              <View style={styles.actions}>
+                <Pressable style={styles.roundButton} onPress={() => deckRef.current?.swipe('left')} accessibilityRole="button" accessibilityLabel="Passer cette tenue">
+                  <MaterialCommunityIcons name="close" size={26} color={Palette.text} />
+                </Pressable>
+                {/* On ne porte que la tenue du jour ; celles des jours suivants se gardent en favori */}
+                {dayOffset === 0 ? (
+                  <>
+                    <Button label="Je la porte" kind="sun" onPress={markWorn} style={styles.flex} />
+                    <Pressable style={styles.roundButton} onPress={() => deckRef.current?.swipe('right')} accessibilityRole="button" accessibilityLabel="Garder cette tenue en favori">
+                      <MaterialCommunityIcons name="heart-outline" size={26} color={Palette.accent} />
+                    </Pressable>
+                  </>
+                ) : (
+                  <Button label="Garder en favori" icon="heart-outline" onPress={() => deckRef.current?.swipe('right')} style={styles.flex} />
+                )}
+              </View>
+            )}
           </TourTarget>
-        ) : null}
 
-        {/* Actions rapides */}
-        <TourTarget id="home-actions">
-        <View style={styles.actionsRow}>
-          <RoundAction icon="creation" label="Styliste" onPress={() => setStylistOpen(true)} />
-          <RoundAction icon="information-variant" label="Plus d’infos" onPress={() => setDetailsOpen(true)} />
-          <RoundAction icon="autorenew" label="Nouvelle série" onPress={resetDeck} />
-        </View>
-        </TourTarget>
+          {!showWorn && outfit && <Text style={styles.pieces}>{outfit.items.map((item, i) => (i ? TYPE_LABELS[item.type].toLowerCase() : TYPE_LABELS[item.type])).join(', ')}</Text>}
+          {profile.calendarEnabled && calendarHint === occasion && (
+            <Text style={styles.pieces}>Occasion trouvée dans ton calendrier</Text>
+          )}
 
-        <AnimatedSegmented options={DAYS} value={String(dayOffset)} onChange={(key) => setDayOffset(Number(key))} />
-        <AnimatedSegmented options={STYLE_OPTIONS} value={occasion} onChange={setOccasion} />
-        {profile.calendarEnabled && calendarHint && (
-          <Text style={styles.calendarHint}>
-            Occasion détectée dans ton calendrier · {STYLE_OPTIONS.find((item) => item.key === calendarHint)?.label}
-          </Text>
-        )}
+          {askComfort && (
+            <Card style={styles.comfort}>
+              <Text style={styles.comfortTitle}>{daysAgo(toRate.wornAt) === 0 ? 'Ta tenue, c’était comment ?' : 'Ta tenue d’hier, c’était comment ?'}</Text>
+              <View style={styles.comfortChoices}>
+                <Chip label="Trop froid" active={false} onPress={() => answerComfort(toRate.wornAt, 'too_cold')} />
+                <Chip label="Bien" active={false} onPress={() => answerComfort(toRate.wornAt, 'good')} />
+                <Chip label="Trop chaud" active={false} onPress={() => answerComfort(toRate.wornAt, 'too_hot')} />
+              </View>
+            </Card>
+          )}
 
-        <Text style={styles.sectionTitle}>{dayTitle}{profile.name ? `, ${profile.name}` : ''}</Text>
-
-        {outfit ? (
-          <>
-            <OutfitSwipeDeck
-              ref={deckRef}
-              outfit={outfit}
-              hasNext={queue.length > 1}
-              onSwipe={handleSwipe}
-              caption={`${toUnit(weather.temperature)}° · ${STYLE_OPTIONS.find((o) => o.key === occasion)?.label ?? ''}`}
-              weatherIcon={visual.name}
-            />
-            <TourTarget id="home-outfit" onActivate={() => scrollRef.current?.scrollToEnd()}>
-            <View style={styles.swipeRow}>
-              <Pressable style={styles.swipeBtn} onPress={() => deckRef.current?.swipe('left')} accessibilityLabel="Passer cette tenue">
-                <MaterialCommunityIcons name="close" size={26} color={Palette.text} />
-              </Pressable>
-              <Pressable style={styles.wornBtn} onPress={markWorn} accessibilityLabel="Je porte cette tenue">
-                <MaterialCommunityIcons name="check" size={20} color={Palette.black} />
-                <Text style={styles.wornText}>Je la porte</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.swipeBtn, styles.keepBtn]}
-                onPress={() => deckRef.current?.swipe('right')}
-                accessibilityLabel="Garder cette tenue en favori"
-              >
-                <MaterialCommunityIcons name="heart" size={26} color={Palette.onAccent} />
-              </Pressable>
-            </View>
+          {weather.hours?.length ? (
+            <TourTarget id="home-hours" onActivate={() => scrollRef.current?.scrollToEnd()}>
+              <Text style={styles.section}>Heure par heure</Text>
+              <HourStrip hours={weather.hours} isToday={dayOffset === 0} toUnit={toUnit} />
             </TourTarget>
-          </>
-        ) : (
-          <TourTarget id="home-outfit" onActivate={() => scrollRef.current?.scrollToEnd()}>
-          <View style={styles.emptyBox}>
-            <MaterialCommunityIcons name="hanger" size={36} color={Palette.textSecondary} />
-            <Text style={styles.emptyText}>
-              Plus de tenue à proposer. Ajoute des vêtements, lave ceux qui sont sales, ou revois les tenues déjà passées.
-            </Text>
-            <Pressable style={styles.primaryBtn} onPress={resetDeck}>
-              <Text style={styles.primaryBtnText}>Revoir les tenues</Text>
-            </Pressable>
-          </View>
-          </TourTarget>
-        )}
-      </Animated.ScrollView>
+          ) : null}
 
-      <MorningReminderModal visible={reminderOpen} onClose={() => setReminderOpen(false)} />
+          <Card style={styles.links}>
+            <ListRow icon="creation" title="Demander au styliste" subtitle="Un entretien, un mariage, un doute…" onPress={() => setStylistOpen(true)} />
+            <ListRow icon="calendar-week" title="Prévoir la semaine" subtitle="Sept jours de tenues selon la météo" onPress={() => setWeekOpen(true)} />
+          </Card>
+        </View>
+      </ScrollView>
+
       <ProfileModal
         visible={profileOpen}
         onClose={() => setProfileOpen(false)}
@@ -449,76 +427,37 @@ export default function HomeScreen() {
       <CityPickerModal visible={cityOpen} onClose={() => setCityOpen(false)} onSelect={chooseCity} />
       <WeatherDetailsModal visible={detailsOpen} onClose={() => setDetailsOpen(false)} weather={weather} unit={profile.unit} advice={advice} />
       <StylistModal visible={stylistOpen} onClose={() => setStylistOpen(false)} items={items} weather={weather} />
-    </AuroraScreen>
+      <WeeklyPlanModal visible={weekOpen} onClose={() => setWeekOpen(false)} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 140, gap: 18 }, // marge basse : barre d'onglets
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 },
-  error: { fontSize: 16, textAlign: 'center', color: Palette.text },
-  softError: { color: Palette.white, backgroundColor: 'rgba(255,107,122,0.25)', borderRadius: 14, padding: 10, overflow: 'hidden' },
-  link: { color: Palette.white, fontWeight: '600', textDecorationLine: 'underline' },
+  root: { flex: 1, backgroundColor: Palette.background },
+  flex: { flex: 1 },
+  content: { paddingBottom: TabBarSpace },
+  aboveSky: { position: 'absolute', top: -600, left: 0, right: 0, height: 600, backgroundColor: Palette.black }, // visible en tirant pour actualiser
+  page: { paddingHorizontal: 20, paddingTop: 6 },
 
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatarBtn: {
-    width: 48, height: 48, borderRadius: 24, overflow: 'hidden',
-    backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center',
-  },
-  avatar: { width: 48, height: 48 },
-  search: {
-    flex: 1, height: 48, borderRadius: 24, paddingHorizontal: 14, gap: 8,
-    flexDirection: 'row', alignItems: 'center', backgroundColor: Palette.overlay,
-  },
-  searchText: { flex: 1, color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '500' },
-  iconBtn: {
-    width: 48, height: 48, borderRadius: 24,
-    backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center',
-  },
+  waitingText: { color: Palette.white, fontSize: 17, lineHeight: 23, textAlign: 'center' },
+  waitingButtons: { gap: 14 },
+  cityFirst: { flexDirection: 'column-reverse' },
 
-  hero: { alignItems: 'center', paddingTop: 36, paddingBottom: 12, gap: 2 },
-  heroCity: { color: Palette.white, fontSize: 32, fontWeight: '600', letterSpacing: -0.5 },
-  heroTempRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center' },
-  heroTemp: { color: Palette.white, fontSize: 112, lineHeight: 120, fontWeight: '200', letterSpacing: -4, flexShrink: 1 },
-  heroUnit: { color: Palette.white, fontSize: 56, lineHeight: 72, fontWeight: '200', marginTop: 6 },
-  heroLabel: { color: Palette.textSecondary, fontSize: 19, fontWeight: '600' },
-  heroRange: { color: Palette.white, fontSize: 17, fontWeight: '600', marginTop: 2 },
-  heroPill: {
-    marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%',
-    paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999, backgroundColor: Palette.overlay,
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 },
+  roundButton: {
+    width: 54, height: 54, borderRadius: 27, backgroundColor: Palette.surfaceRaised,
+    alignItems: 'center', justifyContent: 'center',
   },
-  heroPillText: { color: Palette.white, fontSize: 14, fontWeight: '600', flexShrink: 1 },
+  worn: { ...Type.section, flex: 1 },
+  pieces: { color: Palette.textSecondary, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 12 },
 
-  hoursCard: { paddingHorizontal: 0, paddingBottom: 16, gap: 12 },
-  cardTitle: { color: Palette.textSecondary, fontSize: 14, fontWeight: '600', paddingHorizontal: 18 },
-  hoursRow: { paddingHorizontal: 14, gap: 10 },
-  hourPill: {
-    width: 62, paddingVertical: 14, borderRadius: 31, alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
-  },
-  hourPillNow: { backgroundColor: Palette.accent, borderColor: 'rgba(255,255,255,0.35)' },
-  hourTime: { color: Palette.white, fontSize: 13, fontWeight: '600' },
-  hourRain: { color: '#8FD3FF', fontSize: 11, fontWeight: '700', marginTop: -4 },
-  hourTemp: { color: Palette.white, fontSize: 17, fontWeight: '600' },
+  empty: { backgroundColor: Palette.surface, borderRadius: Radius.card, padding: 24, gap: 12, justifyContent: 'center' },
+  emptyTitle: { ...Type.section, textAlign: 'center' },
+  emptyText: { color: Palette.textSecondary, fontSize: 16, lineHeight: 22, textAlign: 'center' },
 
-  actionsRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
-  calendarHint: { color: Palette.accent, fontSize: 13, fontWeight: '600', marginTop: -8, textAlign: 'center' },
-
-  sectionTitle: { fontSize: 22, fontWeight: '700', color: Palette.text, letterSpacing: -0.4, marginTop: 6 },
-  swipeRow: { flexDirection: 'row', alignItems: 'center' },
-  swipeBtn: {
-    width: 60, height: 60, borderRadius: 30,
-    backgroundColor: Palette.surface, alignItems: 'center', justifyContent: 'center',
-  },
-  keepBtn: { backgroundColor: Palette.accent },
-  wornBtn: {
-    flex: 1, height: 60, borderRadius: 30, marginHorizontal: 12, backgroundColor: Palette.white,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-  },
-  wornText: { color: Palette.black, fontSize: 16, fontWeight: '700' },
-
-  emptyBox: { alignItems: 'center', gap: 14, paddingVertical: 28, paddingHorizontal: 16, backgroundColor: Palette.surface, borderRadius: 28 },
-  emptyText: { color: Palette.textSecondary, textAlign: 'center' },
-  primaryBtn: { backgroundColor: Palette.white, paddingHorizontal: 22, paddingVertical: 14, borderRadius: 999 },
-  primaryBtnText: { color: Palette.black, fontWeight: '700', fontSize: 15 },
+  comfort: { marginTop: 24, gap: 12 },
+  comfortTitle: { ...Type.section },
+  comfortChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  section: { ...Type.section, marginTop: 28, marginBottom: 12 },
+  links: { marginTop: 16, paddingVertical: 6 },
 });

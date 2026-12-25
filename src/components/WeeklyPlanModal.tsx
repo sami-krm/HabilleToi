@@ -1,12 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import AuroraScreen from '@/components/AuroraScreen';
-import { Palette } from '@/constants/theme';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Header } from '@/components/Header';
+import { OutfitBoard } from '@/components/OutfitBoard';
+import Screen from '@/components/Screen';
+import { Palette, Radius, Type } from '@/constants/theme';
 import { useProfile } from '@/hooks/useProfile';
 import { loadHistory, loadWardrobe } from '@/storage/wardrobeStorage';
 import { generateOutfit, outfitSignature } from '@/services/outfitGenerator';
-import { getCurrentWeather } from '@/services/weatherService';
+import { weatherVisual } from '@/services/weatherIcon';
+import { getCurrentWeather, getWeatherAt } from '@/services/weatherService';
 import type { Outfit, Weather } from '@/types';
 
 interface PlanDay { date: string; weather: Weather; outfit: Outfit | null }
@@ -22,8 +26,11 @@ export default function WeeklyPlanModal({ visible, onClose }: { visible: boolean
     Promise.resolve().then(() => { setLoading(true); setError(''); }).then(() => Promise.all([loadWardrobe(), loadHistory()])).then(async ([wardrobe, history]) => {
       const generated: PlanDay[] = [];
       const used = new Set<string>();
-      for (let offset = 0; offset < 7; offset++) {
-        const weather = await getCurrentWeather(offset);
+      const today = await getCurrentWeather();
+      const { latitude, longitude, city } = today;
+      const next = latitude === undefined || longitude === undefined ? []
+        : await Promise.all([1, 2, 3, 4, 5, 6].map((offset) => getWeatherAt(latitude, longitude, city, offset)));
+      for (const weather of [today, ...next]) {
         const weekday = new Date(`${weather.date}T12:00:00`).getDay();
         const style = profile.style === 'formel' ? (weekday >= 1 && weekday <= 5 ? 'formel' : 'casual') : profile.style;
         const outfit = generateOutfit(wardrobe, weather, style, used, history);
@@ -36,28 +43,47 @@ export default function WeeklyPlanModal({ visible, onClose }: { visible: boolean
     return () => { active = false; };
   }, [visible, profile.style]);
 
-  return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-    <AuroraScreen>
-      <View style={styles.header}><Text style={styles.title}>Planning de la semaine</Text><Pressable onPress={onClose}><MaterialCommunityIcons name="close" size={26} color={Palette.text} /></Pressable></View>
-      {loading ? <ActivityIndicator color={Palette.accent} style={styles.spinner} /> : error ? <Text style={styles.error}>{error}</Text> : <ScrollView contentContainerStyle={styles.list}>
-        {days.map(({ date, weather, outfit }, index) => <View key={date || index} style={styles.card}>
-          <View style={styles.dayRow}><Text style={styles.day}>{index === 0 ? "Aujourd'hui" : new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' })}</Text><Text style={styles.temps}>{Math.round(weather.minTemperature ?? weather.temperature)}° / {Math.round(weather.maxTemperature ?? weather.temperature)}°</Text></View>
-          {outfit ? <View style={styles.items}>{outfit.items.map((item) => <Image key={item.id} source={{ uri: item.uri }} style={styles.image} />)}</View> : <Text style={styles.empty}>Pas de tenue disponible pour cette météo.</Text>}
-          {weather.rainTime && <Text style={styles.rain}>Pluie vers {weather.rainTime}</Text>}
-        </View>)}
-      </ScrollView>}
-    </AuroraScreen>
-  </Modal>;
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <Screen>
+        <Header title="Ta semaine" subtitle="Une tenue par jour, selon la météo" onClose={onClose} />
+        {loading ? <ActivityIndicator color={Palette.accent} style={styles.spinner} /> : error ? <Text style={styles.error}>{error}</Text> : (
+          <ScrollView contentContainerStyle={styles.list}>
+            {days.map(({ date, weather, outfit }, index) => (
+              <View key={date || index} style={styles.day}>
+                <View style={styles.dayInfo}>
+                  <Text style={styles.dayName}>{index === 0 ? 'Aujourd’hui' : new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long' })}</Text>
+                  {index > 0 && <Text style={styles.date}>{new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</Text>}
+                  <View style={styles.weather}>
+                    <MaterialCommunityIcons name={weatherVisual(weather.weatherCode).name} size={20} color={Palette.textSecondary} />
+                    <Text style={styles.temps}>{Math.round(weather.minTemperature ?? weather.temperature)}° à {Math.round(weather.maxTemperature ?? weather.temperature)}°</Text>
+                  </View>
+                  {weather.rainTime && <Text style={styles.rain}>Pluie vers {Number(weather.rainTime.slice(0, 2))} h</Text>}
+                </View>
+                {outfit
+                  ? <OutfitBoard items={outfit.items} compact style={styles.board} />
+                  : <View style={[styles.board, styles.none]}><Text style={styles.noneText}>Pas de tenue propre pour cette météo</Text></View>}
+              </View>
+            ))}
+          </ScrollView>
+        )}
+      </Screen>
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, paddingTop: 54 },
-  title: { color: Palette.text, fontSize: 23, fontWeight: '800' },
-  spinner: { marginTop: 80 }, error: { margin: 24, color: Palette.textSecondary },
-  list: { paddingHorizontal: 18, paddingBottom: 40, gap: 12 },
-  card: { backgroundColor: Palette.surfaceRaised, borderRadius: 18, padding: 14, gap: 10 },
-  dayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  day: { color: Palette.text, fontWeight: '800', textTransform: 'capitalize' }, temps: { color: Palette.textSecondary, fontWeight: '700' },
-  items: { flexDirection: 'row', gap: 8 }, image: { width: 58, height: 58, borderRadius: 12, backgroundColor: Palette.surfaceRaised },
-  empty: { color: Palette.textSecondary }, rain: { color: Palette.accent, fontWeight: '700', fontSize: 12 },
+  spinner: { marginTop: 80 },
+  error: { margin: 20, color: Palette.textSecondary, fontSize: 16, lineHeight: 22 },
+  list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 14 },
+  day: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  dayInfo: { flex: 1, gap: 3 },
+  dayName: { ...Type.section, textTransform: 'capitalize' },
+  date: { color: Palette.textSecondary, fontSize: 15 },
+  weather: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  temps: { color: Palette.text, fontSize: 15, fontWeight: '600' },
+  rain: { color: Palette.rain, fontSize: 14, fontWeight: '700' },
+  board: { width: 172, height: 150 },
+  none: { backgroundColor: Palette.surface, borderRadius: Radius.tile, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  noneText: { color: Palette.textSecondary, fontSize: 14, lineHeight: 19, textAlign: 'center' },
 });

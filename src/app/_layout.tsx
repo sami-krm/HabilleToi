@@ -1,7 +1,7 @@
-import { DarkTheme, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
-import { AppState, Modal } from 'react-native';
+import { AppState, Modal, useColorScheme } from 'react-native';
 import { useLifecycleLog } from '@/utils/lifecycleLog';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -19,21 +19,16 @@ import { useOnboardingGate } from '@/features/onboarding/useOnboardingGate';
 
 SplashScreen.preventAutoHideAsync();
 
-// Thème de navigation sombre, aux couleurs de l'app
-const navTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: Palette.background,
-    card: Palette.background,
-    border: Palette.border,
-    text: Palette.text,
-    primary: Palette.accent,
-  },
+// Thèmes de navigation aux couleurs de l'app, qui suivent déjà le mode clair ou sombre
+const colors = {
+  background: Palette.background, card: Palette.background, border: Palette.border, text: Palette.text, primary: Palette.accent,
 };
+const LIGHT = { ...DefaultTheme, colors: { ...DefaultTheme.colors, ...colors } };
+const DARK = { ...DarkTheme, colors: { ...DarkTheme.colors, ...colors } };
 
 export default function TabLayout() {
   const { ready, done, finish } = useOnboardingGate();
+  const navTheme = useColorScheme() === 'dark' ? DARK : LIGHT;
   useLifecycleLog('Layout racine');
   // Compte connecté : à chaque ouverture, on récupère ce qu'un autre téléphone a changé puis on envoie ce qui a changé ici ;
   // les changements partent aussi toutes les 30 s et quand on quitte l'app
@@ -58,10 +53,10 @@ export default function TabLayout() {
   const closeRecovery = () => { if (recoveryUrl) recoveryState.used.add(recoveryUrl); setClosedUrl(recoveryUrl); };
 
   return (
-    // L'écran de lancement natif est une copie de l'écran de chargement : on le retire dès le premier affichage
+    // L'écran de lancement natif et l'écran de chargement montrent la même image : on le retire dès le premier affichage
     <GestureHandlerRootView style={{ flex: 1 }} onLayout={() => { SplashScreen.hideAsync(); }}>
       <ThemeProvider value={navTheme}>
-        <StatusBar style="light" />
+        <StatusBar style="auto" />
         {!ready ? <LoadingScreen /> : done ? <AppTabs key={dataVersion} /> : <OnboardingFlow onFinish={finish} />}
         <TourOverlay />
         <Modal visible={!!recoveryUrl} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeRecovery}>

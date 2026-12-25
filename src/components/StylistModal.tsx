@@ -1,13 +1,14 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
+  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 
-import AuroraScreen from '@/components/AuroraScreen';
-import { GlassCard } from '@/components/GlassCard';
-import { Palette } from '@/constants/theme';
+import Screen from '@/components/Screen';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Header } from '@/components/Header';
+import { Palette, Radius, Type } from '@/constants/theme';
 import { askStylist, isStylistConfigured } from '@/services/stylistService';
 import type { ClothingItem, Weather } from '@/types';
 
@@ -43,21 +44,11 @@ export default function StylistModal({ visible, onClose, items, weather }: Props
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <AuroraScreen>
+      <Screen>
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Header title="Styliste" subtitle="Décris l’occasion, il compose avec ton dressing" onClose={onClose} />
           <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-            <View style={styles.topRow}>
-              <View>
-                <Text style={styles.title}>Assistant styliste</Text>
-                <Text style={styles.subtitle}>Une occasion, ton dressing, une idée de tenue.</Text>
-              </View>
-              <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Fermer">
-                <MaterialCommunityIcons name="close" size={26} color={Palette.text} />
-              </Pressable>
-            </View>
-
-            <GlassCard style={styles.card}>
-              <Text style={styles.label}>Quelle est l’occasion ?</Text>
+            <Card style={styles.card}>
               <TextInput
                 style={styles.input}
                 value={question}
@@ -71,49 +62,42 @@ export default function StylistModal({ visible, onClose, items, weather }: Props
               />
               <View style={styles.examples}>
                 {EXAMPLES.map((example) => (
-                  <Pressable key={example} style={styles.example} onPress={() => setQuestion(example)}>
+                  <Pressable key={example} style={styles.example} onPress={() => setQuestion(example)} accessibilityRole="button">
                     <Text style={styles.exampleText}>{example}</Text>
                   </Pressable>
                 ))}
               </View>
-              <Pressable style={[styles.askButton, busy && styles.disabled]} onPress={submit} disabled={busy || !question.trim()}>
-                {busy ? <ActivityIndicator color={Palette.onAccent} /> : <MaterialCommunityIcons name="creation" size={19} color={Palette.onAccent} />}
-                <Text style={styles.askText}>{busy ? 'Gemini réfléchit…' : 'Proposer une tenue'}</Text>
-              </Pressable>
+              <Button label={busy ? 'Il réfléchit…' : 'Proposer une tenue'} icon="creation" onPress={submit} busy={busy} disabled={!question.trim()} />
               <Text style={styles.privacy}>
                 {isStylistConfigured()
                   ? `${items.length} pièces transmises sous forme de texte, sans leurs photos.`
                   : 'La connexion Gemini doit être configurée côté serveur pour activer les suggestions.'}
               </Text>
-            </GlassCard>
+            </Card>
 
-            {!!error && <GlassCard style={styles.answerCard}><Text style={styles.error}>{error}</Text></GlassCard>}
-            {!!answer && <GlassCard style={styles.answerCard}><Text style={styles.answerTitle}>Ta suggestion</Text><Text style={styles.answer}>{answer}</Text></GlassCard>}
+            {!!error && <Card style={styles.answerCard}><Text style={styles.error}>{error}</Text></Card>}
+            {!!answer && <Card style={styles.answerCard}><Text style={styles.answerTitle}>Ta suggestion</Text><Text style={styles.answer}>{answer}</Text></Card>}
           </ScrollView>
         </KeyboardAvoidingView>
-      </AuroraScreen>
+      </Screen>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { padding: 20, gap: 16, paddingBottom: 50 },
-  topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 },
-  title: { color: Palette.text, fontSize: 24, fontWeight: '800' },
-  subtitle: { color: Palette.textSecondary, marginTop: 3 },
-  card: { gap: 12 },
-  label: { color: Palette.text, fontWeight: '700' },
-  input: { minHeight: 80, borderRadius: 14, padding: 14, backgroundColor: Palette.surfaceRaised, color: Palette.text, textAlignVertical: 'top' },
+  container: { paddingHorizontal: 20, paddingTop: 4, gap: 16, paddingBottom: 50 },
+  card: { gap: 14 },
+  input: {
+    minHeight: 96, borderRadius: Radius.tile, padding: 16, backgroundColor: Palette.surfaceRaised, color: Palette.text,
+    fontSize: 17, lineHeight: 23, textAlignVertical: 'top',
+  },
   examples: { gap: 8 },
-  example: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: Palette.surfaceRaised },
-  exampleText: { color: Palette.textSecondary, fontSize: 13, fontWeight: '600' },
-  askButton: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, padding: 14, borderRadius: 16, backgroundColor: Palette.ink },
-  disabled: { opacity: 0.55 },
-  askText: { color: Palette.onAccent, fontWeight: '800' },
-  privacy: { color: Palette.textSecondary, fontSize: 12, lineHeight: 17 },
+  example: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 10, borderRadius: Radius.pill, backgroundColor: Palette.surfaceRaised },
+  exampleText: { color: Palette.text, fontSize: 15 },
+  privacy: { color: Palette.textSecondary, fontSize: 14, lineHeight: 19 },
   answerCard: { gap: 8 },
-  answerTitle: { color: Palette.text, fontWeight: '800', fontSize: 17 },
-  answer: { color: Palette.text, lineHeight: 22 },
-  error: { color: Palette.danger, lineHeight: 20 },
+  answerTitle: { ...Type.section },
+  answer: { color: Palette.text, fontSize: 16, lineHeight: 24 },
+  error: { color: Palette.danger, fontSize: 16, lineHeight: 22 },
 });

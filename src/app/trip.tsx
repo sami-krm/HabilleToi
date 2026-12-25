@@ -1,28 +1,39 @@
-import AuroraScreen from '@/components/AuroraScreen';
-import { RoundAction } from '@/components/RoundAction';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Palette } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { FloatingAction } from '@/components/FloatingAction';
+import { Header } from '@/components/Header';
+import { ProgressBar } from '@/components/ProgressBar';
+import Screen from '@/components/Screen';
+import { Palette, Radius, TabBarSpace, Type } from '@/constants/theme';
 import type { TripFormValues } from '@/features/trip/TripForm';
 import TripForm from '@/features/trip/TripForm';
 import TripResult from '@/features/trip/TripResult';
 import type { SavedTrip } from '@/features/trip/tripTypes';
 import { useWardrobe } from '@/hooks/useWardrobe';
 import { generatePacking } from '@/services/packingGenerator';
-import { diffDays, formatShort } from '@/services/tripDates';
+import { formatDay, todayISO, tripStatus } from '@/services/tripDates';
 import { getTripWeather, TripWeatherError } from '@/services/tripWeather';
 import { loadTrips, saveTrips } from '@/storage/tripStorage';
 import { TourTarget } from '@/features/tutorial/tour';
+import type { ClothingItem } from '@/types';
 
-type Screen = { name: 'list' } | { name: 'form' } | { name: 'result'; id: string };
+/** Les voyages à venir d'abord, du plus proche au plus lointain ; les voyages terminés en bas. */
+function byDeparture(a: SavedTrip, b: SavedTrip): number {
+  const today = todayISO();
+  const pastA = a.endDate < today;
+  const pastB = b.endDate < today;
+  if (pastA !== pastB) return pastA ? 1 : -1;
+  return pastA ? b.startDate.localeCompare(a.startDate) : a.startDate.localeCompare(b.startDate);
+}
 
 export default function TripScreen() {
   const { items, reload } = useWardrobe();
   const [trips, setTrips] = useState<SavedTrip[]>([]);
-  const [screen, setScreen] = useState<Screen>({ name: 'list' });
+  const [openId, setOpenId] = useState<string | null>(null); // valise affichée ; null = la liste
+  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,7 +69,8 @@ export default function TripScreen() {
         createdAt: Date.now(),
       };
       await persist([trip, ...trips]);
-      setScreen({ name: 'result', id: trip.id });
+      setOpenId(trip.id);
+      setCreating(false);
     } catch (e) {
       setError(e instanceof TripWeatherError ? e.message : 'Une erreur est survenue. Réessaie.');
     } finally {
@@ -66,132 +78,112 @@ export default function TripScreen() {
     }
   };
 
+  const closeForm = () => { setCreating(false); setError(null); };
+
   const update = (id: string, patch: (t: SavedTrip) => SavedTrip) =>
     persist(trips.map((t) => (t.id === id ? patch(t) : t)));
 
-  // ---------- Formulaire ----------
-  if (screen.name === 'form') {
-    return (
-      <TripForm
-        busy={busy}
-        error={error}
-        wardrobeSize={items.length}
-        onSubmit={createTrip}
-        onCancel={() => { setError(null); setScreen({ name: 'list' }); }}
-      />
-    );
-  }
+  const trip = trips.find((t) => t.id === openId);
 
-  // ---------- Résultat ----------
-  if (screen.name === 'result') {
-    const trip = trips.find((t) => t.id === screen.id);
-    if (!trip) {
-      setScreen({ name: 'list' });
-      return null;
-    }
-    return (
-      <TripResult
-        trip={trip}
-        wardrobe={items}
-        onBack={() => setScreen({ name: 'list' })}
-        onTogglePacked={(itemId) =>
-          update(trip.id, (t) => ({
-            ...t,
-            packed: t.packed.includes(itemId) ? t.packed.filter((x) => x !== itemId) : [...t.packed, itemId],
-          }))
-        }
-        onRegenerate={() => {
-          // Même météo et mêmes occasions, avec plus de variété
-          const packing = generatePacking({
-            wardrobe: items, days: trip.weather.days, occasions: trip.occasions, variation: 2.5,
-          });
-          update(trip.id, (t) => ({
-            ...t,
-            itemIds: packing.items.map((i) => i.id),
-            dayOutfits: packing.dayOutfits,
-            notes: packing.notes,
-            packed: [],
-          }));
-        }}
-        onDelete={async () => {
-          await persist(trips.filter((t) => t.id !== trip.id));
-          setScreen({ name: 'list' });
-        }}
-      />
-    );
-  }
-
-  // ---------- Liste des valises ----------
   return (
-    <AuroraScreen>
-      <FlatList
-        data={trips}
-        keyExtractor={(t) => t.id}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.hero}>
-              <Text style={styles.heroLabel}>Mes valises</Text>
-              <Text style={styles.heroCount}>{trips.length}</Text>
-              <Text style={styles.heroSub}>{trips.length > 1 ? 'voyages prévus' : 'voyage prévu'}</Text>
-            </View>
-            <TourTarget id="trip-new">
-              <View style={styles.roundActions}>
-                <RoundAction icon="plus" label="Nouvelle valise" onPress={() => setScreen({ name: 'form' })} />
+    <>
+      {trip ? (
+        <TripResult
+          trip={trip}
+          wardrobe={items}
+          onBack={() => setOpenId(null)}
+          onTogglePacked={(itemId) =>
+            update(trip.id, (t) => ({
+              ...t,
+              packed: t.packed.includes(itemId) ? t.packed.filter((x) => x !== itemId) : [...t.packed, itemId],
+            }))
+          }
+          onRegenerate={() => {
+            // Même météo et mêmes occasions, avec plus de variété
+            const packing = generatePacking({
+              wardrobe: items, days: trip.weather.days, occasions: trip.occasions, variation: 2.5,
+            });
+            update(trip.id, (t) => ({
+              ...t,
+              itemIds: packing.items.map((i) => i.id),
+              dayOutfits: packing.dayOutfits,
+              notes: packing.notes,
+              packed: [],
+            }));
+          }}
+          onDelete={async () => {
+            await persist(trips.filter((t) => t.id !== trip.id));
+            setOpenId(null);
+          }}
+        />
+      ) : (
+        <Screen>
+          <FlatList
+            data={[...trips].sort(byDeparture)}
+            keyExtractor={(t) => t.id}
+            contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              <View style={styles.header}>
+                <Header title="Valise" subtitle="Ce qu’il faut emporter, selon la météo sur place" />
               </View>
-            </TourTarget>
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <MaterialCommunityIcons name="bag-suitcase-outline" size={48} color={Palette.accent} />
-            <Text style={styles.emptyText}>
-              Choisis une destination et des dates : l’app compose une valise de vêtements qui vont bien ensemble,
-              adaptés à la météo du séjour.
-            </Text>
-          </View>
-        }
-        renderItem={({ item: t }) => {
-          const total = t.itemIds.filter((id) => items.some((i) => i.id === id)).length;
-          const packed = t.packed.filter((id) => t.itemIds.includes(id)).length;
-          const nights = diffDays(t.startDate, t.endDate) + 1;
-          return (
-            <Pressable style={styles.card} onPress={() => setScreen({ name: 'result', id: t.id })}>
-              <MaterialCommunityIcons name="bag-suitcase-outline" size={28} color={Palette.accent} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{t.place.name}</Text>
-                <Text style={styles.cardSub}>
-                  {formatShort(t.startDate)} · {nights} jour{nights > 1 ? 's' : ''}
+            }
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Text style={styles.emptyText}>
+                  Donne une destination et des dates. L’app choisit dans ton dressing des vêtements qui vont ensemble,
+                  avec une tenue pour chaque jour.
                 </Text>
-                <Text style={styles.cardSub}>{packed} / {total} pièces rangées</Text>
+                <TourTarget id="trip-new">
+                  <Button label="Préparer une valise" icon="plus" onPress={() => setCreating(true)} />
+                </TourTarget>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.textSecondary} />
-            </Pressable>
-          );
-        }}
-      />
-    </AuroraScreen>
+            }
+            renderItem={({ item }) => <TripCard trip={item} wardrobe={items} onPress={() => setOpenId(item.id)} />}
+          />
+          {trips.length > 0 && <FloatingAction label="Nouvelle valise" tourId="trip-new" onPress={() => setCreating(true)} />}
+        </Screen>
+      )}
+
+      {/* À côté de l'écran : la fenêtre se referme sur la valise qui vient d'être créée */}
+      <Modal visible={creating} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeForm}>
+        <TripForm busy={busy} error={error} wardrobeSize={items.length} onSubmit={createTrip} onCancel={closeForm} />
+      </Modal>
+    </>
+  );
+}
+
+/** Une valise dans la liste : où, quand, et ce qu'il reste à y mettre. */
+function TripCard({ trip, wardrobe, onPress }: { trip: SavedTrip; wardrobe: ClothingItem[]; onPress: () => void }) {
+  const known = trip.itemIds.filter((id) => wardrobe.some((i) => i.id === id));
+  const packed = known.filter((id) => trip.packed.includes(id)).length;
+  const over = trip.endDate < todayISO();
+  return (
+    <Pressable style={({ pressed }) => [styles.card, pressed && styles.pressed]} onPress={onPress} accessibilityRole="button">
+      <View style={styles.cardTop}>
+        <Text style={styles.place} numberOfLines={1}>{trip.place.name}</Text>
+        <Text style={[styles.status, over && styles.over]}>{tripStatus(trip.startDate, trip.endDate)}</Text>
+      </View>
+      <Text style={styles.dates}>Du {formatDay(trip.startDate)} au {formatDay(trip.endDate)}</Text>
+      {!over && known.length > 0 && (
+        <>
+          <ProgressBar value={packed} total={known.length} />
+          <Text style={styles.dates}>{packed === known.length ? 'Valise prête' : `${packed} sur ${known.length} dans la valise`}</Text>
+        </>
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Palette.background },
-  list: { paddingHorizontal: 16, paddingTop: 12, gap: 12, paddingBottom: 140 }, // marge basse : barre d'onglets flottante
-  header: { gap: 24, marginBottom: 8 },
-  hero: { alignItems: 'center', paddingTop: 16 },
-  heroLabel: { color: Palette.white, fontSize: 17, fontWeight: '500', opacity: 0.9 },
-  heroCount: { color: Palette.white, fontSize: 64, lineHeight: 72, fontWeight: '700', letterSpacing: -1.5 },
-  heroSub: { color: Palette.textSecondary, fontSize: 15, fontWeight: '500' },
-  roundActions: { flexDirection: 'row', justifyContent: 'center' },
-  title: { fontSize: 28, fontWeight: '700', color: Palette.text, letterSpacing: -0.5 },
-  empty: { alignItems: 'center', gap: 12, padding: 24, backgroundColor: Palette.surface, borderRadius: 24 },
-  emptyText: { color: Palette.textSecondary, textAlign: 'center' },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: Palette.surface, borderRadius: 24, padding: 16 },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: Palette.text },
-  cardSub: { color: Palette.textSecondary, fontSize: 13, textTransform: 'capitalize' },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'flex-start',
-    backgroundColor: Palette.accent, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999,
-  },
-  btnText: { color: Palette.onAccent, fontWeight: '600' },
+  list: { paddingHorizontal: 20, gap: 12, paddingBottom: TabBarSpace + 60 },
+  header: { marginHorizontal: -20 },
+  empty: { gap: 20 },
+  emptyText: { color: Palette.textSecondary, fontSize: 16, lineHeight: 23 },
+  card: { gap: 8, padding: 18, borderRadius: Radius.card, backgroundColor: Palette.surface },
+  over: { color: Palette.textSecondary },
+  pressed: { opacity: 0.7 },
+  cardTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  place: { ...Type.heading, flexShrink: 1 },
+  status: { ...Type.number, fontSize: 16, color: Palette.accent },
+  dates: { color: Palette.textSecondary, fontSize: 15, lineHeight: 20 },
 });

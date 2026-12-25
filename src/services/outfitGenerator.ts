@@ -1,4 +1,4 @@
-import { TYPE_LABELS } from '@/constants/clothing';
+import { JACKET_TYPES, TYPE_LABELS } from '@/constants/clothing';
 import { daysAgo, signatureOfIds } from '@/services/historyUtils';
 import { allColors } from '@/types';
 import type { OutfitPreferences } from '@/storage/preferences';
@@ -91,36 +91,32 @@ interface Plan {
 }
 
 function planFromWeather(w: Weather): Plan {
-  const rainy = w.precipitation > 0.2;
-  const windy = w.windSpeed > 30;
   const t = w.temperature;
+  // Les 12 prochaines heures, comme le conseil affiché : on s'habille le matin pour toute la journée
+  const ahead = (w.hours ?? []).slice(0, 12);
+  const low = Math.min(t, ...ahead.map((hour) => hour.temperature));
+  const high = Math.max(t, ...ahead.map((hour) => hour.temperature));
+  const rainy = w.precipitation > 0.2 || ahead.some((hour) => hour.rainChance >= 50);
+  const windy = w.windSpeed > 30;
+  const needJacket = rainy || windy || low < 12 || (t >= 18 && high <= 21);
+  const jacketTypes: ClothingType[] = low < 10 ? ['veste_epaisse', 'veste'] : ['veste_legere', 'veste'];
 
   if (t >= 24) {
     return {
       bottoms: ['short', 'jupe', 'pantalon'], tops: ['tshirt'], needSweater: false,
-      needJacket: rainy || windy, jacketTypes: ['veste_legere', 'veste'],
-      needScarf: false, needHat: false, needUmbrella: rainy,
+      needJacket, jacketTypes, needScarf: false, needHat: false, needUmbrella: rainy,
     };
   }
   if (t >= 18) {
     return {
-      bottoms: ['pantalon', 'short', 'jupe'], tops: ['tshirt', 'chemise'],
-      needSweater: false, needJacket: rainy || windy, jacketTypes: ['veste_legere', 'veste', 'veste_epaisse'],
-      needScarf: false, needHat: false, needUmbrella: rainy,
+      bottoms: ['pantalon', 'short', 'jupe'], tops: ['tshirt', 'chemise'], needSweater: false,
+      needJacket, jacketTypes, needScarf: false, needHat: false, needUmbrella: rainy,
     };
   }
-  if (t >= 10) {
-    return {
-      bottoms: ['pantalon', 'jupe'], tops: ['tshirt', 'chemise'],
-      needSweater: true, needJacket: rainy || windy, jacketTypes: ['veste_legere', 'veste', 'veste_epaisse'],
-      needScarf: false, needHat: false, needUmbrella: rainy,
-    };
-  }
-  // Froid : base + pull + veste
+  // Frais ou froid : base + pull, et une veste selon les heures à venir
   return {
     bottoms: ['pantalon', 'jupe'], tops: ['tshirt', 'chemise'], needSweater: true,
-    needJacket: true, jacketTypes: ['veste_epaisse', 'veste'],
-    needScarf: t < 10, needHat: t < 5, needUmbrella: rainy,
+    needJacket, jacketTypes, needScarf: t < 10, needHat: t < 5, needUmbrella: rainy,
   };
 }
 
@@ -164,7 +160,11 @@ export function generateOutfit(
   const dresses = candidates(['robe'], 'Robe', false);
   const shoes = candidates(['chaussures'], 'Chaussures');
   const sweaters = plan.needSweater ? candidates(['pull'], 'Pull', false) : [];
-  const jackets = plan.needJacket ? candidates(plan.jacketTypes, 'Veste', false) : [];
+  const suited = plan.needJacket ? candidates(plan.jacketTypes, 'Veste', false) : [];
+  // Une veste mal adaptée vaut mieux que pas de veste ; sous la pluie, l'imperméable passe devant
+  const anyJacket = plan.needJacket && suited.length === 0 ? candidates(JACKET_TYPES, 'Veste', false) : suited;
+  const waterproof = plan.needUmbrella ? anyJacket.filter((i) => i.waterproof) : [];
+  const jackets = waterproof.length > 0 ? waterproof : anyJacket;
   const scarves = plan.needScarf ? candidates(['echarpe'], 'Écharpe', false) : [];
   const hats = plan.needHat ? candidates(['bonnet'], 'Bonnet', false) : [];
   const umbrellas = plan.needUmbrella ? candidates(['parapluie'], 'Parapluie', false) : [];

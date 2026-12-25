@@ -1,23 +1,24 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
-import {
-  Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
-} from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import AuroraScreen from '@/components/AuroraScreen';
-import CloudSyncModal from '@/components/CloudSyncModal';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import { Header } from '@/components/Header';
+import Screen from '@/components/Screen';
 import { SettingsGroup, SettingsRow } from '@/components/SettingsRow';
-import WeeklyPlanModal from '@/components/WeeklyPlanModal';
 import { STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER } from '@/constants/clothing';
 import { PRIVACY_SECTIONS, PRIVACY_UPDATED_AT } from '@/constants/privacyPolicy';
-import { Palette } from '@/constants/theme';
+import { Palette, Radius, Type } from '@/constants/theme';
 import { askToSignIn } from '@/features/auth/askToSignIn';
 import AuthScreen, { type AuthMode } from '@/features/auth/AuthScreen';
 import { useCloudSession } from '@/hooks/useCloudSession';
 import MorningReminderModal from '@/features/notifications/MorningReminderModal';
+import { loadReminderSettings } from '@/features/notifications/reminderSettings';
 import {
   AGE_OPTIONS, CHANNEL_OPTIONS, COUNTRIES, GENDER_OPTIONS, OCCUPATION_OPTIONS, SHOPS,
   loadProfile, saveProfile as saveQuestionnaire, type UserProfile,
@@ -26,9 +27,9 @@ import ShopLogo from '@/features/onboarding/ShopLogo';
 import type { ColdLevel, Profile } from '@/hooks/useProfile';
 import { clearUserData } from '@/services/backupService';
 import { enableCalendarAccess } from '@/services/calendarOccasion';
-import { deleteCloudAccount, signOutCloudAccount } from '@/services/cloudSync';
+import { deleteCloudAccount, saveCloudBackup, signOutCloudAccount } from '@/services/cloudSync';
+import type { IconName } from '@/services/weatherIcon';
 import { DEFAULT_LAUNDRY, loadLaundryThresholds, saveLaundryThresholds } from '@/storage/preferences';
-import { loadFavorites, loadHistory, loadWardrobe } from '@/storage/wardrobeStorage';
 
 interface Props {
   visible: boolean;
@@ -51,7 +52,7 @@ const PAGE_TITLES: Record<Exclude<Page, 'main'>, string> = {
   privacy: 'Confidentialité',
 };
 
-const COLD_CHOICES: { key: ColdLevel; label: string; hint: string; icon: 'snowflake' | 'thermometer' | 'fire' }[] = [
+const COLD_CHOICES: { key: ColdLevel; label: string; hint: string; icon: IconName }[] = [
   { key: 'frileux', label: 'J’ai souvent froid', hint: 'Tenues un peu plus chaudes', icon: 'snowflake' },
   { key: 'normal', label: 'Ça dépend des jours', hint: 'Tenues selon la météo', icon: 'thermometer' },
   { key: 'chaud', label: 'J’ai souvent chaud', hint: 'Tenues un peu plus légères', icon: 'fire' },
@@ -59,46 +60,28 @@ const COLD_CHOICES: { key: ColdLevel; label: string; hint: string; icon: 'snowfl
 
 const COLD_LABELS: Record<ColdLevel, string> = { frileux: 'Frileux', normal: 'Normal', chaud: 'Toujours chaud' };
 
-// Couleurs des pastilles d'icônes, comme dans les réglages iOS
-const T = {
-  purple: '#7C5CFF', blue: '#3B82F6', green: '#1FBF8F', orange: '#F59E0B',
-  pink: '#EC4899', brown: '#A8735A', gray: '#6B7280', red: '#EF4444', teal: '#14B8A6',
-};
-
 // ---------- Petits éléments des sous-pages ----------
 function Choice({ label, hint, selected, onPress, icon }: {
-  label: string; hint?: string; selected: boolean; onPress: () => void; icon?: ReactNode;
+  label: string; hint?: string; selected: boolean; onPress: () => void; icon?: IconName;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.choice, selected && styles.choiceOn, pressed && styles.pressed]}>
-      {icon}
-      <View style={{ flex: 1 }}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.choice, selected && styles.choiceOn, pressed && styles.pressed]}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+    >
+      {icon && <MaterialCommunityIcons name={icon} size={26} color={Palette.textSecondary} />}
+      <View style={styles.flex}>
         <Text style={styles.choiceLabel}>{label}</Text>
-        {hint && <Text style={styles.choiceHint}>{hint}</Text>}
+        {hint && <Text style={styles.hint}>{hint}</Text>}
       </View>
       <MaterialCommunityIcons
-        name={selected ? 'check-circle' : 'checkbox-blank-circle-outline'}
-        size={22}
-        color={selected ? Palette.accent : Palette.surfaceSelected}
+        name={selected ? 'check-circle' : 'circle-outline'}
+        size={24}
+        color={selected ? Palette.accent : Palette.textSecondary}
       />
     </Pressable>
-  );
-}
-
-function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, selected && styles.chipOn]}>
-      <Text style={[styles.chipText, selected && styles.chipTextOn]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
   );
 }
 
@@ -106,25 +89,26 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   const [page, setPage] = useState<Page>('main');
   const [questionnaire, setQuestionnaire] = useState<UserProfile>({ onboardingDone: false });
   const [thresholds, setThresholds] = useState(DEFAULT_LAUNDRY);
-  const [stats, setStats] = useState({ items: 0, worn: 0, favorites: 0 });
   const session = useCloudSession();
   const [reminderOpen, setReminderOpen] = useState(false);
-  const [weeklyOpen, setWeeklyOpen] = useState(false);
-  const [cloudOpen, setCloudOpen] = useState(false);
+  const [reminderTime, setReminderTime] = useState('');
+  const [syncStatus, setSyncStatus] = useState('Automatique, à chaque changement');
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
 
   // On revient toujours sur la page principale à la prochaine ouverture
   const close = () => { setPage('main'); onClose(); };
 
-
   useEffect(() => {
     if (!visible) return;
     loadProfile().then((value) => value && setQuestionnaire(value));
     loadLaundryThresholds().then(setThresholds);
-    Promise.all([loadWardrobe(), loadHistory(), loadFavorites()])
-      .then(([items, history, favorites]) => setStats({ items: items.length, worn: history.length, favorites: favorites.length }))
-      .catch(() => {});
   }, [visible]);
+
+  // Relu aussi quand la fenêtre du rappel se referme
+  useEffect(() => {
+    if (!visible || reminderOpen) return;
+    loadReminderSettings().then(({ enabled, hour, minute }) => setReminderTime(enabled ? `${hour} h ${String(minute).padStart(2, '0')}` : 'Désactivé'));
+  }, [visible, reminderOpen]);
 
   // ---------- Actions ----------
   const patchQuestionnaire = (patch: Partial<UserProfile>) => {
@@ -155,6 +139,12 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
     } catch {
       Alert.alert('Calendrier indisponible', 'Impossible de demander l’accès au calendrier sur cet appareil.');
     }
+  };
+
+  const syncNow = async () => {
+    setSyncStatus('Synchronisation…');
+    try { await saveCloudBackup(); setSyncStatus('Tout est à jour'); }
+    catch (error) { setSyncStatus(error instanceof Error ? error.message : 'Synchronisation impossible. Réessaie.'); }
   };
 
   const doSignOut = () => Alert.alert('Se déconnecter ?', 'Tes données restent sur ce téléphone.', [
@@ -193,69 +183,61 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   const aboutLabel = [
     GENDER_OPTIONS.find((g) => g.key === questionnaire.gender)?.label.split(' ')[0],
     AGE_OPTIONS.find((a) => a.key === questionnaire.ageRange)?.label,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(', ');
   const shopsCount = questionnaire.shops?.length ?? 0;
   const version = Constants.expoConfig?.version ?? '';
 
-  // ---------- Page principale ----------
+  // ---------- Page principale : du plus utilisé au plus rare ----------
   const renderMain = () => (
     <>
-      {/* En-tête : photo, prénom et compte */}
-      <View style={styles.hero}>
-        <Pressable onPress={ifSignedIn(pickAvatar)} style={styles.avatarWrap} accessibilityLabel="Changer la photo">
+      <View style={styles.identity}>
+        <Pressable onPress={ifSignedIn(pickAvatar)} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel="Changer la photo">
           {profile.avatar
             ? <Image source={{ uri: profile.avatar }} style={styles.avatar} />
             : <Text style={styles.initial}>{profile.name.trim().charAt(0).toUpperCase() || '?'}</Text>}
           <View style={styles.cameraBadge}>
-            <MaterialCommunityIcons name="camera" size={14} color={Palette.black} />
+            <MaterialCommunityIcons name="camera" size={15} color={Palette.onInk} />
           </View>
         </Pressable>
-        <Text style={styles.name}>{profile.name.trim() || 'Ajoute ton prénom'}</Text>
-        <Text style={styles.email}>{session?.user.email ?? 'Compte local · non synchronisé'}</Text>
+        <Pressable style={styles.flex} onPress={ifSignedIn(() => setPage('name'))} accessibilityRole="button" accessibilityHint="Modifier le prénom">
+          <Text style={styles.name} numberOfLines={1}>{profile.name.trim() || 'Ajoute ton prénom'}</Text>
+          <Text style={styles.hint} numberOfLines={1}>{session?.user.email ?? 'Sans compte'}</Text>
+        </Pressable>
       </View>
 
-      <View style={styles.stats}>
-        <Stat value={stats.items} label={stats.items > 1 ? 'Vêtements' : 'Vêtement'} />
-        <View style={styles.statDivider} />
-        <Stat value={stats.worn} label={stats.worn > 1 ? 'Tenues portées' : 'Tenue portée'} />
-        <View style={styles.statDivider} />
-        <Stat value={stats.favorites} label={stats.favorites > 1 ? 'Favoris' : 'Favori'} />
-      </View>
-
-      {/* Carte compte : invitation à créer un compte, ou état de la synchro */}
-      {session ? (
-        <SettingsGroup>
-          <SettingsRow icon="cloud-check" tint={T.green} title="Synchronisation en ligne" subtitle="Tes données sont enregistrées sur ton compte" onPress={() => setCloudOpen(true)} last />
-        </SettingsGroup>
-      ) : (
-        <View style={styles.accountCta}>
-          <Pressable style={styles.accountMain} onPress={() => setAuthMode('signup')}>
-            <View style={styles.accountIcon}><MaterialCommunityIcons name="account-plus" size={24} color={Palette.white} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.accountTitle}>Crée ton compte</Text>
-              <Text style={styles.accountText}>Tes données enregistrées sur ton compte, retrouvées dès que tu te connectes.</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={24} color={Palette.white} />
-          </Pressable>
-          <Pressable style={styles.accountLogin} onPress={() => setAuthMode('login')} hitSlop={6}>
-            <Text style={styles.accountLoginText}>J’ai déjà un compte · <Text style={styles.accountLoginStrong}>Se connecter</Text></Text>
-          </Pressable>
-        </View>
+      {!session && (
+        <Card style={styles.account}>
+          <Text style={styles.accountTitle}>Garde ton dressing en sécurité</Text>
+          <Text style={styles.text}>Avec un compte, tes vêtements et tes réglages te suivent d’un téléphone à l’autre.</Text>
+          <Button label="Créer mon compte" onPress={() => setAuthMode('signup')} />
+          <Button label="J’ai déjà un compte" kind="soft" onPress={() => setAuthMode('login')} />
+        </Card>
       )}
 
-      <SettingsGroup title="Mes préférences">
-        <SettingsRow icon="account" tint={T.purple} title="Prénom" value={profile.name.trim() || 'À compléter'} onPress={ifSignedIn(() => setPage('name'))} />
-        <SettingsRow icon="hanger" tint={T.pink} title="Style du quotidien" value={styleLabel} onPress={ifSignedIn(() => setPage('style'))} />
-        <SettingsRow icon="thermometer" tint={T.brown} title="Ressenti du froid" value={COLD_LABELS[profile.cold]} onPress={ifSignedIn(() => setPage('cold'))} />
+      <SettingsGroup title="Chaque matin" footer="Les titres de tes événements sont lus sur ce téléphone et n’en sortent pas.">
+        <SettingsRow icon="bell-outline" title="Rappel du matin" value={reminderTime} onPress={() => setReminderOpen(true)} />
+        <SettingsRow icon="calendar-star" title="Suivre mon calendrier" subtitle="Choisit l’occasion selon ta journée" right={<Switch accessibilityLabel="Suivre mon calendrier" value={profile.calendarEnabled} onValueChange={toggleCalendar} trackColor={{ true: Palette.accentFill }} />} last />
+      </SettingsGroup>
+
+      <SettingsGroup title="Mes tenues">
+        <SettingsRow icon="hanger" title="Style du quotidien" value={styleLabel} onPress={ifSignedIn(() => setPage('style'))} />
+        <SettingsRow icon="thermometer" title="Ressenti du froid" value={COLD_LABELS[profile.cold]} onPress={ifSignedIn(() => setPage('cold'))} />
         <SettingsRow
           icon="temperature-celsius"
-          tint={T.orange}
           title="Unité de température"
           last
           right={(
             <View style={styles.unitSwitch}>
               {(['C', 'F'] as const).map((u) => (
-                <Pressable key={u} onPress={() => update({ unit: u })} style={[styles.unitItem, profile.unit === u && styles.unitItemOn]}>
+                <Pressable
+                  key={u}
+                  onPress={() => update({ unit: u })}
+                  style={[styles.unitItem, profile.unit === u && styles.unitItemOn]}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={u === 'C' ? 'Degrés Celsius' : 'Degrés Fahrenheit'}
+                  accessibilityState={{ selected: profile.unit === u }}
+                >
                   <Text style={[styles.unitText, profile.unit === u && styles.unitTextOn]}>°{u}</Text>
                 </Pressable>
               ))}
@@ -264,37 +246,25 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
         />
       </SettingsGroup>
 
-      <SettingsGroup title="Rappels et calendrier" footer="Les titres d’événements sont lus uniquement sur ce téléphone.">
-        <SettingsRow icon="bell-ring" tint={T.red} title="Rappel du matin" onPress={() => setReminderOpen(true)} />
-        <SettingsRow icon="bell-badge" tint={T.orange} title="Notifications" right={<Switch value={profile.notifications} onValueChange={(notifications) => update({ notifications })} />} />
-        <SettingsRow icon="calendar-star" tint={T.blue} title="Adapter à mon calendrier" right={<Switch value={profile.calendarEnabled} onValueChange={toggleCalendar} />} />
-        <SettingsRow icon="calendar-week" tint={T.teal} title="Planning de la semaine" onPress={() => setWeeklyOpen(true)} last />
-      </SettingsGroup>
-
       <SettingsGroup title="Mon dressing">
-        <SettingsRow icon="washing-machine" tint={T.blue} title="Lavage automatique" subtitle="Nombre de ports avant le sale" onPress={() => setPage('laundry')} />
-        <SettingsRow icon="storefront" tint={T.orange} title="Boutiques préférées" value={shopsCount ? String(shopsCount) : 'Aucune'} onPress={ifSignedIn(() => setPage('shops'))} />
-        <SettingsRow icon="card-account-details" tint={T.purple} title="À propos de moi" subtitle={aboutLabel || 'Genre, âge, situation, pays'} onPress={ifSignedIn(() => setPage('about'))} last />
+        <SettingsRow icon="washing-machine" title="Lavage automatique" subtitle="Après combien de ports une pièce est à laver" onPress={() => setPage('laundry')} />
+        <SettingsRow icon="storefront-outline" title="Boutiques préférées" value={shopsCount ? String(shopsCount) : 'Aucune'} onPress={ifSignedIn(() => setPage('shops'))} />
+        <SettingsRow icon="card-account-details-outline" title="À propos de moi" subtitle={aboutLabel || 'Genre, âge, situation, pays'} onPress={ifSignedIn(() => setPage('about'))} last />
       </SettingsGroup>
 
       <SettingsGroup title="Aide">
-        {onShowTutorial && <SettingsRow icon="school" tint={T.purple} title="Revoir le tuto" subtitle="Les fonctions principales de l’app" onPress={onShowTutorial} />}
-        <SettingsRow icon="shield-lock" tint={T.gray} title="Confidentialité" subtitle="Tes données et ce qu’on en fait" onPress={() => setPage('privacy')} last />
+        {onShowTutorial && <SettingsRow icon="map-marker-path" title="Revoir le tuto" onPress={onShowTutorial} />}
+        <SettingsRow icon="shield-lock-outline" title="Confidentialité" subtitle="Tes données et ce qu’on en fait" onPress={() => setPage('privacy')} last />
       </SettingsGroup>
 
-      {!session && (
-        <SettingsGroup title="Données">
-          <SettingsRow icon="cloud-sync" tint={T.green} title="Synchronisation en ligne" onPress={() => setCloudOpen(true)} last />
-        </SettingsGroup>
-      )}
-
-      <SettingsGroup>
-        {session && <SettingsRow icon="logout" tint={T.gray} title="Se déconnecter" onPress={doSignOut} danger />}
-        <SettingsRow icon="delete" tint={T.red} title="Supprimer toutes mes données" subtitle={session ? 'Sur ce téléphone seulement' : undefined} onPress={doClear} danger last={!session} />
-        {session && <SettingsRow icon="account-remove" tint={T.red} title="Supprimer mon compte" onPress={doDeleteAccount} danger last />}
+      <SettingsGroup title={session ? 'Compte' : 'Données'}>
+        {session && <SettingsRow icon="cloud-check-outline" title="Synchroniser maintenant" subtitle={syncStatus} onPress={syncNow} right={null} />}
+        {session && <SettingsRow icon="logout" title="Se déconnecter" onPress={doSignOut} right={null} />}
+        <SettingsRow icon="trash-can-outline" title="Effacer mes données" subtitle="Sur ce téléphone seulement" onPress={doClear} danger last={!session} />
+        {session && <SettingsRow icon="account-remove-outline" title="Supprimer mon compte" onPress={doDeleteAccount} danger last />}
       </SettingsGroup>
 
-      <Text style={styles.version}>HabilleToi{version ? ` · version ${version}` : ''}</Text>
+      <Text style={styles.version}>HabilleToi{version ? `, version ${version}` : ''}</Text>
     </>
   );
 
@@ -315,7 +285,7 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
               returnKeyType="done"
               onSubmitEditing={() => setPage('main')}
             />
-            <Text style={styles.pageHint}>Affiché sur l’accueil : « Ta tenue du jour, {profile.name.trim() || 'toi'} ».</Text>
+            <Text style={styles.text}>L’app s’en sert pour te donner le conseil du jour.</Text>
           </>
         );
       case 'style':
@@ -330,32 +300,28 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
             hint={c.hint}
             selected={profile.cold === c.key}
             onPress={() => { update({ cold: c.key }); setPage('main'); }}
-            icon={<View style={[styles.choiceIcon, { backgroundColor: c.key === 'frileux' ? T.blue : c.key === 'chaud' ? T.orange : T.green }]}>
-              <MaterialCommunityIcons name={c.icon} size={20} color={Palette.white} />
-            </View>}
+            icon={c.icon}
           />
         ));
       case 'laundry':
         return (
           <>
-            <Text style={styles.pageHint}>Une pièce passe au sale après ce nombre de ports.</Text>
+            <Text style={styles.text}>Une pièce passe dans « À laver » après ce nombre de ports.</Text>
             <View style={styles.listCard}>
               {TYPE_ORDER.map((type, i) => (
                 <View key={type} style={[styles.stepRow, i < TYPE_ORDER.length - 1 && styles.stepSeparator]}>
                   <Text style={styles.stepLabel}>{TYPE_LABELS[type]}</Text>
-                  <Pressable style={styles.stepBtn} onPress={() => setThreshold(type, -1)} accessibilityLabel={`Moins pour ${TYPE_LABELS[type]}`}>
+                  <Pressable style={styles.stepBtn} onPress={() => setThreshold(type, -1)} accessibilityRole="button" accessibilityLabel={`Moins pour ${TYPE_LABELS[type]}`}>
                     <MaterialCommunityIcons name="minus" size={18} color={Palette.text} />
                   </Pressable>
                   <Text style={styles.stepValue}>{thresholds[type]}</Text>
-                  <Pressable style={styles.stepBtn} onPress={() => setThreshold(type, 1)} accessibilityLabel={`Plus pour ${TYPE_LABELS[type]}`}>
+                  <Pressable style={styles.stepBtn} onPress={() => setThreshold(type, 1)} accessibilityRole="button" accessibilityLabel={`Plus pour ${TYPE_LABELS[type]}`}>
                     <MaterialCommunityIcons name="plus" size={18} color={Palette.text} />
                   </Pressable>
                 </View>
               ))}
             </View>
-            <Pressable onPress={() => { setThresholds(DEFAULT_LAUNDRY); saveLaundryThresholds(DEFAULT_LAUNDRY).catch(() => {}); }} hitSlop={8}>
-              <Text style={styles.resetLink}>Revenir aux valeurs par défaut</Text>
-            </Pressable>
+            <Button label="Revenir aux valeurs de départ" kind="soft" onPress={() => { setThresholds(DEFAULT_LAUNDRY); saveLaundryThresholds(DEFAULT_LAUNDRY).catch(() => {}); }} />
           </>
         );
       case 'shops':
@@ -364,11 +330,11 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
             {SHOPS.map((shop) => {
               const selected = questionnaire.shops?.includes(shop.id) ?? false;
               return (
-                <Pressable key={shop.id} style={[styles.shop, selected && styles.choiceOn]}
+                <Pressable key={shop.id} style={[styles.shop, selected && styles.choiceOn]} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
                   onPress={() => patchQuestionnaire({ shops: selected ? questionnaire.shops?.filter((id) => id !== shop.id) : [...(questionnaire.shops ?? []), shop.id] })}>
                   <ShopLogo shop={shop} size={44} />
                   <Text style={styles.shopName} numberOfLines={1}>{shop.name}</Text>
-                  {selected && <View style={styles.shopCheck}><MaterialCommunityIcons name="check" size={13} color={Palette.white} /></View>}
+                  {selected && <View style={styles.shopCheck}><MaterialCommunityIcons name="check" size={14} color={Palette.onAccent} /></View>}
                 </Pressable>
               );
             })}
@@ -377,39 +343,39 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
       case 'privacy':
         return (
           <>
-            <Text style={styles.pageHint}>Mise à jour le {PRIVACY_UPDATED_AT}</Text>
+            <Text style={styles.text}>Mise à jour le {PRIVACY_UPDATED_AT}</Text>
             {PRIVACY_SECTIONS.map((section) => (
-              <Fragment key={section.title}>
-                <Text style={styles.sectionLabel}>{section.title}</Text>
+              <View key={section.title} style={styles.privacy}>
+                <Text style={styles.label}>{section.title}</Text>
                 <Text style={styles.privacyText}>{section.body}</Text>
-              </Fragment>
+              </View>
             ))}
           </>
         );
       case 'about':
         return (
           <>
-            <Text style={styles.sectionLabel}>Genre</Text>
+            <Text style={styles.label}>Genre</Text>
             <View style={styles.chips}>
-              {GENDER_OPTIONS.map((o) => <Chip key={o.key} label={o.label} selected={questionnaire.gender === o.key} onPress={() => patchQuestionnaire({ gender: o.key })} />)}
+              {GENDER_OPTIONS.map((o) => <Chip key={o.key} label={o.label} active={questionnaire.gender === o.key} onPress={() => patchQuestionnaire({ gender: o.key })} />)}
             </View>
-            <Text style={styles.sectionLabel}>Tranche d’âge</Text>
+            <Text style={styles.label}>Tranche d’âge</Text>
             <View style={styles.chips}>
-              {AGE_OPTIONS.map((o) => <Chip key={o.key} label={o.label} selected={questionnaire.ageRange === o.key} onPress={() => patchQuestionnaire({ ageRange: o.key })} />)}
+              {AGE_OPTIONS.map((o) => <Chip key={o.key} label={o.label} active={questionnaire.ageRange === o.key} onPress={() => patchQuestionnaire({ ageRange: o.key })} />)}
             </View>
-            <Text style={styles.sectionLabel}>Situation</Text>
+            <Text style={styles.label}>Situation</Text>
             <View style={styles.chips}>
-              {OCCUPATION_OPTIONS.map((o) => <Chip key={o.key} label={o.label} selected={questionnaire.occupation === o.key} onPress={() => patchQuestionnaire({ occupation: o.key })} />)}
+              {OCCUPATION_OPTIONS.map((o) => <Chip key={o.key} label={o.label} active={questionnaire.occupation === o.key} onPress={() => patchQuestionnaire({ occupation: o.key })} />)}
             </View>
-            <Text style={styles.sectionLabel}>Pays</Text>
+            <Text style={styles.label}>Pays</Text>
             <View style={styles.chips}>
-              {COUNTRIES.map((c) => <Chip key={c} label={c} selected={questionnaire.country === c} onPress={() => patchQuestionnaire({ country: c })} />)}
+              {COUNTRIES.map((c) => <Chip key={c} label={c} active={questionnaire.country === c} onPress={() => patchQuestionnaire({ country: c })} />)}
             </View>
-            <Text style={styles.sectionLabel}>Où j’achète mes vêtements</Text>
+            <Text style={styles.label}>Où j’achète mes vêtements</Text>
             <View style={styles.chips}>
               {CHANNEL_OPTIONS.map((o) => {
                 const selected = questionnaire.channels?.includes(o.key) ?? false;
-                return <Chip key={o.key} label={o.label} selected={selected} onPress={() => patchQuestionnaire({
+                return <Chip key={o.key} label={o.label} active={selected} onPress={() => patchQuestionnaire({
                   channels: selected ? questionnaire.channels?.filter((c) => c !== o.key) : [...(questionnaire.channels ?? []), o.key],
                 })} />;
               })}
@@ -426,32 +392,31 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
   return (
     <>
       <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={isMain ? close : () => setPage('main')}>
-        <AuroraScreen>
-          <View style={styles.header}>
-            {isMain ? <View style={styles.headerBtnSpacer} /> : (
-              <Pressable style={styles.headerBtn} onPress={() => setPage('main')} hitSlop={8} accessibilityLabel="Retour">
-                <MaterialCommunityIcons name="chevron-left" size={26} color={Palette.white} />
-              </Pressable>
+        <Screen>
+          {isMain
+            ? <Header title="Mon profil" onClose={close} />
+            : <Header title={PAGE_TITLES[page]} onBack={() => setPage('main')} />}
+          {/* La page principale reste en place sous la sous-page : au retour, on retrouve la ligne d'où l'on vient */}
+          <View style={styles.flex}>
+            <ScrollView
+              contentContainerStyle={[styles.container, styles.main]}
+              accessibilityElementsHidden={!isMain}
+              importantForAccessibility={isMain ? 'auto' : 'no-hide-descendants'}
+            >
+              {renderMain()}
+            </ScrollView>
+            {!isMain && (
+              <Animated.View key={page} entering={FadeIn.duration(200)} style={styles.over}>
+                <ScrollView contentContainerStyle={[styles.container, styles.page]} keyboardShouldPersistTaps="handled">
+                  {renderPage()}
+                </ScrollView>
+              </Animated.View>
             )}
-            <Text style={styles.headerTitle}>{isMain ? 'Mon profil' : PAGE_TITLES[page]}</Text>
-            {isMain ? (
-              <Pressable style={styles.headerBtn} onPress={close} hitSlop={8} accessibilityLabel="Fermer">
-                <MaterialCommunityIcons name="close" size={22} color={Palette.white} />
-              </Pressable>
-            ) : <View style={styles.headerBtnSpacer} />}
           </View>
-
-          <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-            <Animated.View key={page} entering={FadeIn.duration(200)} style={styles.page}>
-              {isMain ? renderMain() : renderPage()}
-            </Animated.View>
-          </ScrollView>
-        </AuroraScreen>
+        </Screen>
 
         {/* Sur iOS, une fenêtre ouverte depuis le profil doit être déclarée à l'intérieur de celui-ci */}
         <MorningReminderModal visible={reminderOpen} onClose={() => setReminderOpen(false)} />
-        <WeeklyPlanModal visible={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
-        <CloudSyncModal visible={cloudOpen} onClose={() => setCloudOpen(false)} onRestored={onDataRestored} />
         <Modal visible={authMode !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAuthMode(null)}>
           {authMode && (
             <AuthScreen
@@ -467,91 +432,71 @@ export default function ProfileModal({ visible, onClose, profile, update, onData
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   pressed: { opacity: 0.7 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
-  headerBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center' },
-  headerBtnSpacer: { width: 40, height: 40 },
-  headerTitle: { color: Palette.white, fontSize: 17, fontWeight: '700' },
-  container: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 60 },
-  page: { gap: 22 },
+  container: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 60 },
+  main: { gap: 28 },
+  over: { ...StyleSheet.absoluteFill, backgroundColor: Palette.background },
+  page: { gap: 12 },
+  text: { color: Palette.textSecondary, fontSize: 16, lineHeight: 22 },
+  hint: { color: Palette.textSecondary, fontSize: 15, lineHeight: 20 },
+  label: { color: Palette.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
 
-  hero: { alignItems: 'center', gap: 4, paddingTop: 8 },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   avatarWrap: {
-    width: 104, height: 104, borderRadius: 52, backgroundColor: Palette.accent,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 10,
+    width: 76, height: 76, borderRadius: 38, backgroundColor: Palette.accentFill,
+    alignItems: 'center', justifyContent: 'center',
   },
-  avatar: { width: 104, height: 104, borderRadius: 52 },
-  initial: { color: Palette.white, fontSize: 44, fontWeight: '700' },
+  avatar: { width: 76, height: 76, borderRadius: 38 },
+  initial: { ...Type.number, color: Palette.onAccent, fontSize: 32 },
   cameraBadge: {
-    position: 'absolute', right: 2, bottom: 2, width: 30, height: 30, borderRadius: 15,
-    backgroundColor: Palette.white, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 3, borderColor: '#2A1366',
+    position: 'absolute', right: -4, bottom: -4, width: 30, height: 30, borderRadius: 15,
+    backgroundColor: Palette.ink, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 3, borderColor: Palette.background,
   },
-  name: { color: Palette.white, fontSize: 26, fontWeight: '700', letterSpacing: -0.4 },
-  email: { color: 'rgba(255,255,255,0.75)', fontSize: 15 },
+  name: { ...Type.heading },
+  account: { gap: 10, backgroundColor: Palette.accentSoft },
+  accountTitle: { ...Type.section },
 
-  stats: { flexDirection: 'row', alignItems: 'center', backgroundColor: Palette.surface, borderRadius: 22, paddingVertical: 16 },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statValue: { color: Palette.text, fontSize: 22, fontWeight: '700' },
-  statLabel: { color: Palette.textSecondary, fontSize: 12, fontWeight: '500' },
-  statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.12)' },
+  unitSwitch: { flexDirection: 'row', backgroundColor: Palette.surfaceRaised, borderRadius: Radius.pill, padding: 3 },
+  unitItem: { minWidth: 46, minHeight: 34, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
+  unitItemOn: { backgroundColor: Palette.ink },
+  unitText: { color: Palette.textSecondary, fontWeight: '700', fontSize: 15 },
+  unitTextOn: { color: Palette.onInk },
 
-  accountCta: { padding: 16, borderRadius: 22, backgroundColor: Palette.accent, gap: 12 },
-  accountMain: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  accountLogin: { alignSelf: 'stretch', alignItems: 'center', paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.3)' },
-  accountLoginText: { color: 'rgba(255,255,255,0.85)', fontSize: 14 },
-  accountLoginStrong: { color: Palette.white, fontWeight: '700' },
-  accountIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  accountTitle: { color: Palette.white, fontSize: 17, fontWeight: '700' },
-  accountText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 2 },
-
-  unitSwitch: { flexDirection: 'row', backgroundColor: Palette.surfaceRaised, borderRadius: 999, padding: 3 },
-  unitItem: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
-  unitItemOn: { backgroundColor: Palette.white },
-  unitText: { color: Palette.textSecondary, fontWeight: '700', fontSize: 14 },
-  unitTextOn: { color: Palette.black },
-
-  version: { color: Palette.textSecondary, fontSize: 12, textAlign: 'center' },
+  version: { color: Palette.textSecondary, fontSize: 14, textAlign: 'center' },
 
   // Sous-pages
-  pageHint: { color: Palette.textSecondary, fontSize: 14, marginHorizontal: 4, marginTop: -8 },
   nameInput: {
-    backgroundColor: Palette.surface, borderRadius: 22, paddingHorizontal: 20, height: 64,
-    color: Palette.text, fontSize: 22, fontWeight: '600',
+    backgroundColor: Palette.surfaceRaised, borderRadius: Radius.tile, paddingHorizontal: 18, height: 60,
+    color: Palette.text, fontSize: 20, fontWeight: '600',
   },
   choice: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: -12,
-    backgroundColor: Palette.surface, borderRadius: 20, padding: 16, borderWidth: 2, borderColor: 'transparent',
+    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64,
+    backgroundColor: Palette.surface, borderRadius: Radius.tile, padding: 16, borderWidth: 2, borderColor: 'transparent',
   },
-  choiceOn: { borderColor: Palette.accent, backgroundColor: '#221C3D' },
+  choiceOn: { borderColor: Palette.accent, backgroundColor: Palette.accentSoft },
   choiceLabel: { color: Palette.text, fontSize: 17, fontWeight: '600' },
-  choiceHint: { color: Palette.textSecondary, fontSize: 13, marginTop: 2 },
-  choiceIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 
-  listCard: { backgroundColor: Palette.surface, borderRadius: 22, paddingHorizontal: 16, marginTop: -8 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
-  stepSeparator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.1)' },
+  listCard: { backgroundColor: Palette.surface, borderRadius: Radius.card, paddingHorizontal: 16 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  stepSeparator: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Palette.hairline },
   stepLabel: { flex: 1, color: Palette.text, fontSize: 16 },
-  stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: Palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
-  stepValue: { color: Palette.text, fontSize: 16, fontWeight: '700', minWidth: 24, textAlign: 'center' },
-  resetLink: { color: Palette.accent, fontWeight: '600', textAlign: 'center' },
+  stepBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Palette.surfaceRaised, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { ...Type.number, fontSize: 18, minWidth: 28, textAlign: 'center' },
 
   shopGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   shop: {
     width: '31%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 14,
-    borderRadius: 20, backgroundColor: Palette.surface, borderWidth: 2, borderColor: 'transparent',
+    borderRadius: Radius.tile, backgroundColor: Palette.surface, borderWidth: 2, borderColor: 'transparent',
   },
-  shopName: { color: Palette.text, fontSize: 13, fontWeight: '600' },
+  shopName: { color: Palette.text, fontSize: 14, fontWeight: '600' },
   shopCheck: {
-    position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10,
-    backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', top: 8, right: 8, width: 22, height: 22, borderRadius: 11,
+    backgroundColor: Palette.accentFill, alignItems: 'center', justifyContent: 'center',
   },
 
-  privacyText: { color: Palette.text, fontSize: 15, lineHeight: 22 },
-  sectionLabel: { color: Palette.textSecondary, fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: -12, marginLeft: 4 },
+  privacy: { gap: 4 },
+  privacyText: { color: Palette.text, fontSize: 16, lineHeight: 24 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 999, backgroundColor: Palette.surface },
-  chipOn: { backgroundColor: Palette.white },
-  chipText: { color: Palette.text, fontSize: 15, fontWeight: '500' },
-  chipTextOn: { color: Palette.black, fontWeight: '700' },
 });

@@ -11,7 +11,6 @@ export interface Profile {
   style: 'casual' | 'sport' | 'formel' | 'soiree';
   cold: ColdLevel;
   unit: 'C' | 'F';
-  notifications: boolean;
   calendarEnabled: boolean;
 }
 
@@ -22,7 +21,6 @@ export const DEFAULT_PROFILE: Profile = {
   style: 'casual',
   cold: 'normal',
   unit: 'C',
-  notifications: true,
   calendarEnabled: false,
 };
 

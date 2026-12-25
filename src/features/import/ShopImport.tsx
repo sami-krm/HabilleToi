@@ -1,9 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLifecycleLog } from '@/utils/lifecycleLog';
-import { Palette } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Header } from '@/components/Header';
+import { ProgressBar } from '@/components/ProgressBar';
+import { Palette, Radius, Type } from '@/constants/theme';
 import ShopLogo from '@/features/onboarding/ShopLogo';
 import { SHOPS, type Shop } from '@/features/onboarding/profile';
 import { loadCustomShops, saveCustomShops, shopFromInput, siteExists } from '@/storage/customShops';
@@ -146,10 +150,9 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
   if (phase === 'importing') {
     return (
       <SafeAreaView style={[styles.safe, styles.center]}>
-        <ActivityIndicator size="large" color={Palette.accent} />
-        <Text style={styles.title}>Import en cours…</Text>
-        <Text style={styles.sub}>{progress.done} / {progress.total}</Text>
-        <Text style={styles.sub}>Garde l’app ouverte : une notification t’avertira à la fin.</Text>
+        <Text style={Type.heading}>Import en cours…</Text>
+        <Text style={styles.sub}>{progress.done} sur {progress.total}. Garde l’app ouverte : une notification t’avertira à la fin.</Text>
+        <ProgressBar value={progress.done} total={progress.total} />
       </SafeAreaView>
     );
   }
@@ -157,23 +160,22 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
   // ---------- Terminé ----------
   if (phase === 'done') {
     return (
-      <SafeAreaView style={[styles.safe, styles.center]}>
-        <MaterialCommunityIcons name="check-circle" size={72} color={Palette.success} />
-        <Text style={styles.title}>
-          {importedCount} vêtement{importedCount > 1 ? 's' : ''} ajouté{importedCount > 1 ? 's' : ''}
-        </Text>
-        <Text style={styles.sub}>
-          Le type et la couleur viennent du nom des articles : vérifie-les dans l’onglet Dressing.
-        </Text>
-        <Pressable style={[styles.primary, { alignSelf: 'stretch' }]} onPress={onDone}>
-          <Text style={styles.primaryText}>Terminer</Text>
-        </Pressable>
+      <SafeAreaView style={styles.safe}>
+        <View style={[styles.flex, styles.center]}>
+          <Text style={Type.title} accessibilityRole="header">
+            {importedCount} vêtement{importedCount > 1 ? 's ajoutés' : ' ajouté'}
+          </Text>
+          <Text style={styles.sub}>
+            Le type et la couleur viennent du nom des articles : vérifie-les dans l’onglet Dressing.
+          </Text>
+        </View>
+        <View style={styles.footer}><Button label="Terminer" onPress={onDone} /></View>
       </SafeAreaView>
     );
   }
 
   const renderShop = (s: Shop, custom = false) => (
-    <Pressable key={s.id} style={styles.shopRow} onPress={() => openShop(s)} onLongPress={custom ? () => removeCustomShop(s) : undefined}>
+    <Pressable key={s.id} style={({ pressed }) => [styles.shopRow, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={s.name} onPress={() => openShop(s)} onLongPress={custom ? () => removeCustomShop(s) : undefined}>
       <ShopLogo shop={s} size={44} />
       <View style={styles.shopTexts}>
         <Text style={styles.shopName}>{s.name}</Text>
@@ -185,20 +187,22 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
 
   // ---------- Accueil de l'import ----------
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} hitSlop={12}>
-          <MaterialCommunityIcons name={standalone ? 'close' : 'arrow-left'} size={26} color={Palette.text} />
-        </Pressable>
-      </View>
+    <SafeAreaView style={styles.safe} edges={standalone ? ['top'] : ['top', 'bottom']}>
+      <Header
+        title={standalone ? 'Achats en ligne' : 'Importe tes achats'}
+        onBack={standalone ? undefined : onBack}
+        onClose={standalone ? onBack : undefined}
+      />
 
-      <ScrollView contentContainerStyle={styles.body}>
-        <Text style={styles.bigTitle}>{standalone ? 'Importer depuis une boutique' : 'Importe tes achats'}</Text>
-        <Text style={styles.sub}>
-          Retrouve tes vêtements déjà commandés pour remplir ton dressing plus vite. Tu te connectes toi-même
-          sur le site de la boutique : l’app ne voit ni ton mot de passe, ni tes identifiants. Elle lit seulement
-          les images et les noms d’articles de la page affichée, quand tu le demandes.
-        </Text>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Text style={styles.sub}>Retrouve tes vêtements déjà commandés pour remplir ton dressing plus vite.</Text>
+        <View style={styles.privacy}>
+          <MaterialCommunityIcons name="lock-outline" size={20} color={Palette.textSecondary} />
+          <Text style={styles.privacyText}>
+            Tu te connectes toi-même sur le site de la boutique. L’app ne voit ni ton mot de passe, ni tes identifiants :
+            elle lit seulement les images et les noms d’articles de la page affichée, quand tu le demandes.
+          </Text>
+        </View>
 
         <View style={styles.search}>
           <MaterialCommunityIcons name="magnify" size={20} color={Palette.textSecondary} />
@@ -212,7 +216,7 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
             autoCapitalize="none"
           />
           {query ? (
-            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityLabel="Effacer la recherche">
+            <Pressable onPress={() => setQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Effacer la recherche">
               <MaterialCommunityIcons name="close-circle" size={18} color={Palette.textSecondary} />
             </Pressable>
           ) : null}
@@ -221,21 +225,21 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
         {favorites.length > 0 && (
           <>
             {standalone && <Text style={styles.sectionLabel}>Tes boutiques</Text>}
-            {favorites.map((s) => renderShop(s))}
+            <Card style={styles.group}>{favorites.map((s) => renderShop(s))}</Card>
           </>
         )}
 
         {mine.length > 0 && (
           <>
             <Text style={styles.sectionLabel}>Mes sites</Text>
-            {mine.map((s) => renderShop(s, true))}
+            <Card style={styles.group}>{mine.map((s) => renderShop(s, true))}</Card>
           </>
         )}
 
         {/* Ajout d'un site absent de la liste */}
         {adding ? (
-          <View style={styles.addCard}>
-            <Text style={styles.addTitle}>Ajouter un site</Text>
+          <Card style={styles.addCard}>
+            <Text style={Type.section}>Ajouter un site</Text>
             <TextInput
               style={styles.addInput}
               value={newUrl}
@@ -258,17 +262,13 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
             />
             {addError ? <Text style={styles.addError}>{addError}</Text> : null}
             <View style={styles.addActions}>
-              <Pressable style={[styles.addBtn, styles.ghost]} onPress={() => { setAdding(false); setAddError(''); }}>
-                <Text style={[styles.addBtnText, styles.ghostText]}>Annuler</Text>
-              </Pressable>
-              <Pressable style={[styles.addBtn, (!newUrl.trim() || checking) && styles.addBtnOff]} disabled={!newUrl.trim() || checking} onPress={addCustomShop}>
-                {checking ? <ActivityIndicator color={Palette.onAccent} /> : <Text style={styles.addBtnText}>Ajouter</Text>}
-              </Pressable>
+              <Button label="Annuler" kind="soft" style={styles.flex} onPress={() => { setAdding(false); setAddError(''); }} />
+              <Button label="Ajouter" style={styles.flex} onPress={addCustomShop} busy={checking} disabled={!newUrl.trim()} />
             </View>
-          </View>
+          </Card>
         ) : (
-          <Pressable style={styles.addRow} onPress={() => { setAdding(true); if (q.includes('.')) setNewUrl(query.trim()); }}>
-            <View style={styles.addIcon}><MaterialCommunityIcons name="plus" size={22} color={Palette.white} /></View>
+          <Pressable style={({ pressed }) => [styles.addRow, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Ajouter un site" onPress={() => { setAdding(true); if (q.includes('.')) setNewUrl(query.trim()); }}>
+            <View style={styles.addIcon}><MaterialCommunityIcons name="plus" size={24} color={Palette.accent} /></View>
             <View style={styles.shopTexts}>
               <Text style={styles.shopName}>Ajouter un site</Text>
               <Text style={styles.shopDomain}>Ta boutique n’est pas dans la liste ?</Text>
@@ -279,7 +279,7 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
         {others.length > 0 && (
           <>
             <Text style={styles.sectionLabel}>{favorites.length > 0 ? 'Autres boutiques' : 'Boutiques'}</Text>
-            {others.map((s) => renderShop(s))}
+            <Card style={styles.group}>{others.map((s) => renderShop(s))}</Card>
           </>
         )}
 
@@ -292,54 +292,36 @@ export default function ShopImport({ shopIds, onBack, onDone, standalone = false
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Pressable style={[styles.primary, standalone && styles.ghost]} onPress={standalone ? onBack : onDone}>
-          <Text style={[styles.primaryText, standalone && styles.ghostText]}>
-            {standalone ? 'Fermer' : 'Commencer sans importer'}
-          </Text>
-        </Pressable>
-      </View>
+      {!standalone && <View style={styles.footer}><Button label="Commencer sans importer" kind="soft" onPress={onDone} /></View>}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Palette.background },
-  center: { alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  header: { padding: 16 },
-  body: { padding: 20, gap: 12 },
-  bigTitle: { fontSize: 28, fontWeight: '700', color: Palette.text },
-  title: { fontSize: 22, fontWeight: '700', textAlign: 'center', color: Palette.text },
-  sub: { color: Palette.textSecondary, fontSize: 15, textAlign: 'left' },
-  sectionLabel: { fontSize: 15, fontWeight: '700', marginTop: 8, color: Palette.text },
-  shopRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: Palette.surface, borderColor: Palette.border, borderWidth: 1, borderRadius: 16, padding: 12,
-  },
+  flex: { flex: 1 },
+  center: { justifyContent: 'center', padding: 24, gap: 14 },
+  body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 40, gap: 14 },
+  sub: { color: Palette.textSecondary, fontSize: 17, lineHeight: 24 },
+  privacy: { flexDirection: 'row', gap: 10 },
+  privacyText: { flex: 1, color: Palette.textSecondary, fontSize: 14, lineHeight: 20 },
+  sectionLabel: { ...Type.section, marginTop: 10 },
+  group: { paddingVertical: 6 },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10 },
+  pressed: { opacity: 0.6 },
   shopTexts: { flex: 1, gap: 2 },
   shopName: { fontSize: 17, fontWeight: '600', color: Palette.text },
-  shopDomain: { fontSize: 13, color: Palette.textSecondary },
+  shopDomain: { fontSize: 14, lineHeight: 19, color: Palette.textSecondary },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: Palette.surface, borderRadius: 999, paddingHorizontal: 16, height: 48, marginTop: 4,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: Palette.surfaceRaised, borderRadius: Radius.tile, paddingHorizontal: 16, height: 50,
   },
-  searchInput: { flex: 1, color: Palette.text, fontSize: 16, height: '100%' },
-  addRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16,
-    borderWidth: 1, borderStyle: 'dashed', borderColor: Palette.surfaceSelected,
-  },
-  addIcon: { width: 44, height: 44, borderRadius: 11, backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center' },
-  addCard: { backgroundColor: Palette.surface, borderRadius: 20, padding: 16, gap: 10 },
-  addTitle: { color: Palette.text, fontSize: 17, fontWeight: '700' },
-  addInput: { backgroundColor: Palette.surfaceRaised, borderRadius: 14, paddingHorizontal: 14, height: 48, color: Palette.text, fontSize: 15 },
-  addError: { color: Palette.danger, fontSize: 13 },
-  addActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  addBtn: { flex: 1, backgroundColor: Palette.accent, borderRadius: 999, paddingVertical: 12, alignItems: 'center' },
-  addBtnOff: { opacity: 0.4 },
-  addBtnText: { color: Palette.onAccent, fontWeight: '700', fontSize: 15 },
-  footer: { padding: 20 },
-  primary: { backgroundColor: Palette.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
-  primaryText: { color: Palette.onAccent, fontSize: 16, fontWeight: '700' },
-  ghost: { backgroundColor: Palette.surfaceRaised },
-  ghostText: { color: Palette.text },
+  searchInput: { flex: 1, color: Palette.text, fontSize: 17, height: '100%' },
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 4 },
+  addIcon: { width: 44, height: 44, borderRadius: 11, backgroundColor: Palette.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  addCard: { gap: 12 },
+  addInput: { backgroundColor: Palette.surfaceRaised, borderRadius: Radius.tile, paddingHorizontal: 16, height: 50, color: Palette.text, fontSize: 17 },
+  addError: { color: Palette.danger, fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  addActions: { flexDirection: 'row', gap: 10 },
+  footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
 });

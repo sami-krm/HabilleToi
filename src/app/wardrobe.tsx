@@ -1,59 +1,46 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { File, Paths } from 'expo-file-system';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput,
+  useWindowDimensions, View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import AuroraScreen from '@/components/AuroraScreen';
+import Screen from '@/components/Screen';
 import ImageCropModal from '@/components/ImageCropModal';
-import { RoundAction } from '@/components/RoundAction';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { FloatingAction } from '@/components/FloatingAction';
+import { Header, IconButton } from '@/components/Header';
 import {
   COLOR_HEX, COLOR_ORDER, isAccessory, isJacket, STYLE_OPTIONS, TYPE_LABELS, TYPE_ORDER, TYPE_PLURALS,
 } from '@/constants/clothing';
-import { Palette } from '@/constants/theme';
+import { Palette, Radius, TabBarSpace } from '@/constants/theme';
 import { askToSignIn } from '@/features/auth/askToSignIn';
 import AuthScreen from '@/features/auth/AuthScreen';
 import { TourTarget } from '@/features/tutorial/tour';
-import ImportFromShopButton from '@/features/import/ImportFromShopButton';
+import ShopImportModal from '@/features/import/ShopImportModal';
+import { AddClothesSheet, AddMethods, type AddMethod } from '@/features/wardrobe/AddClothes';
+import { WardrobeStats } from '@/features/wardrobe/WardrobeStats';
 import { useCloudSession } from '@/hooks/useCloudSession';
 import { useWardrobe } from '@/hooks/useWardrobe';
 import { useLifecycleLog } from '@/utils/lifecycleLog';
-import { loadHistory } from '@/storage/wardrobeStorage';
 import { recognizeClothing } from '@/services/clothingRecognition';
 import { isSubjectLiftAvailable, liftSubject } from '@/modules/subject-lift';
 import { removeClothingBackground } from '@/services/backgroundRemoval';
 import OutfitImportModal from '@/features/outfitImport/OutfitImportModal';
 import { allColors, type ClothingItem, type ClothingType, type ColorName, type Style } from '@/types';
 
-// ---------- Données d'affichage ----------
-// Onglets de catégories (libellés au pluriel)
 type Category = ClothingType | 'all';
-const CATEGORY_TABS: { key: Category; label: string }[] = [
-  { key: 'all', label: 'Tous' },
-  ...TYPE_ORDER.map((key) => ({ key, label: TYPE_PLURALS[key] })),
-];
-
 type StateFilter = 'all' | 'clean' | 'dirty';
-const STATE_OPTIONS: { key: StateFilter; label: string }[] = [
-  { key: 'all', label: 'Tous' },
-  { key: 'clean', label: 'Propres' },
-  { key: 'dirty', label: 'Sales' },
-];
 
 const MAX_COLORS = 3;
-
-// ---------- Petit composant de sélection ----------
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
-      <Text style={active ? styles.chipTextActive : styles.chipText}>{label}</Text>
-    </Pressable>
-  );
-}
+const COLUMNS = 3;
+const GAP = 10;
 
 export default function WardrobeScreen() {
   const { items, reload, addItem, removeItem, updateItem, setClean } = useWardrobe();
@@ -108,6 +95,10 @@ export default function WardrobeScreen() {
   const [removingBackground, setRemovingBackground] = useState(false);
   const [cropping, setCropping] = useState(false);
   const [outfitImportOpen, setOutfitImportOpen] = useState(false);
+  const [shopImportOpen, setShopImportOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const { width } = useWindowDimensions();
 
   // Reconnaissance automatique (uniquement à l'ajout)
   const [analyzing, setAnalyzing] = useState(false);
@@ -156,20 +147,6 @@ export default function WardrobeScreen() {
     setEditingId(null);
     setDraftUri(null);
     setBatchQueue([]);
-  };
-
-  const showStats = async () => {
-    const history = await loadHistory();
-    const worn = new Map<string, number>();
-    for (const entry of history) for (const id of entry.itemIds) worn.set(id, (worn.get(id) ?? 0) + 1);
-    const never = items.filter((item) => !worn.has(item.id)).length;
-    const colors = new Map<string, number>();
-    for (const item of items) for (const color of allColors(item)) colors.set(color, (colors.get(color) ?? 0) + 1);
-    const dominant = [...colors.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([color]) => color).join(', ') || '—';
-    const purchases = items.filter((item) => typeof item.price === 'number');
-    const averageCost = purchases.length ? (purchases.reduce((sum, item) => sum + (item.price ?? 0) / Math.max(1, worn.get(item.id) ?? 0), 0) / purchases.length).toFixed(2) : null;
-    const missingRainwear = !items.some((item) => isJacket(item.type) && item.waterproof);
-    Alert.alert('Statistiques du dressing', `${never} pièce${never !== 1 ? 's' : ''} jamais portée${never !== 1 ? 's' : ''}\nCouleurs dominantes : ${dominant}\n${averageCost ? `Coût moyen par port : ${averageCost} €\n` : ''}${missingRainwear ? 'Il te manque une veste imperméable.' : 'Tu as une veste imperméable.'}`);
   };
 
   // Ouvre le formulaire pré-rempli avec un vêtement existant
@@ -336,93 +313,81 @@ export default function WardrobeScreen() {
     );
   };
 
+  const add = (method: AddMethod) => ifSignedIn(() => {
+    if (method === 'outfit') setOutfitImportOpen(true);
+    else if (method === 'shop') setShopImportOpen(true);
+    else pickImage(method);
+  });
+
+  const toggleClean = (item: ClothingItem) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setClean([item.id], !item.clean);
+  };
+
+  const dirty = items.filter((item) => !item.clean);
+  const editing = items.find((item) => item.id === editingId);
+  const cardWidth = (width - 40 - GAP * (COLUMNS - 1)) / COLUMNS;
+  const plural = (n: number) => (n > 1 ? 's' : '');
+
   // En-tête de la liste : il défile avec les vêtements
   const listHeader = (
     <View style={styles.listHeader}>
-      {/* Titre et boutons d'ajout */}
-      <View style={styles.top}>
-        <View style={styles.hero}>
-          <Text style={styles.heroLabel}>Mon dressing</Text>
-          <Text style={styles.heroCount}>{visible.length}</Text>
-          <Text style={styles.heroSub}>
-            {visible.length !== items.length ? `pièces sur ${items.length}` : visible.length > 1 ? 'pièces' : 'pièce'}
-          </Text>
-        </View>
-        <TourTarget id="wardrobe-actions">
-        <View style={styles.roundActions}>
-          <RoundAction icon="camera" label="Photo" onPress={() => ifSignedIn(() => pickImage('camera'))} />
-          <RoundAction icon="image-multiple" label="Galerie" onPress={() => ifSignedIn(() => pickImage('library'))} />
-          <RoundAction icon="human-handsup" label="Tenue" onPress={() => ifSignedIn(() => setOutfitImportOpen(true))} />
-          <ImportFromShopButton onImported={reload} guard={(open) => () => ifSignedIn(open)} />
-          <RoundAction icon="chart-donut" label="Stats" onPress={showStats} />
-        </View>
-        </TourTarget>
-      </View>
-
-      {/* Onglets de catégories */}
-      <TourTarget id="wardrobe-tabs">
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.tabsScroll}
-        contentContainerStyle={styles.tabs}
+      <Header
+        title="Dressing"
+        subtitle={`${items.length} pièce${plural(items.length)}${dirty.length ? `, ${dirty.length} à laver` : ''}`}
       >
-        {CATEGORY_TABS.map((t) => {
-          const active = category === t.key;
-          return (
-            <Pressable key={t.key} onPress={() => setCategory(t.key)} style={[styles.tab, active && styles.tabActive]}>
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
-              <Text style={[styles.tabCount, active && styles.tabCountActive]}>{countOf(t.key)}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-      </TourTarget>
-
-      {/* Barre de filtres */}
-      <View style={styles.filterBar}>
-        <Pressable style={styles.filterBtn} onPress={() => setShowFilters((s) => !s)}>
-          <MaterialCommunityIcons name="filter-variant" size={18} color={Palette.text} />
-          <Text style={styles.filterBtnText}>Filtres</Text>
-          {activeFilterCount > 0 && (
-            <View style={styles.filterBadge}>
-              <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-            </View>
-          )}
-          <MaterialCommunityIcons name={showFilters ? 'chevron-up' : 'chevron-down'} size={18} color={Palette.text} />
-        </Pressable>
-        {(activeFilterCount > 0 || category !== 'all') && (
-          <Pressable onPress={resetFilters} hitSlop={8}>
-            <Text style={styles.link}>Réinitialiser</Text>
-          </Pressable>
+        {items.length > 0 && (
+          <>
+            <IconButton icon={activeFilterCount > 0 ? 'filter-check' : 'filter-variant'} label="Filtrer par occasion ou couleur" onPress={() => setShowFilters((s) => !s)} />
+            <IconButton icon="chart-donut" label="Statistiques du dressing" onPress={() => setStatsOpen(true)} />
+          </>
         )}
-      </View>
+      </Header>
 
-      {/* Panneau de filtres : état, occasion, couleur */}
+      {/* Catégories : seulement celles qui contiennent des vêtements */}
+      {items.length > 0 && (
+        <TourTarget id="wardrobe-tabs">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+            <Chip label="Tout" count={stateFilter === 'dirty' ? items.length : countOf('all')} active={category === 'all' && stateFilter !== 'dirty'} onPress={() => { setCategory('all'); setStateFilter('all'); }} />
+            {dirty.length > 0 && (
+              <Chip label="À laver" icon="washing-machine" count={dirty.length} active={stateFilter === 'dirty'} onPress={() => { setCategory('all'); setStateFilter('dirty'); }} />
+            )}
+            {TYPE_ORDER.filter((key) => items.some((item) => item.type === key)).map((key) => (
+              <Chip key={key} label={TYPE_PLURALS[key]} count={countOf(key)} active={category === key} onPress={() => setCategory(category === key ? 'all' : key)} />
+            ))}
+          </ScrollView>
+        </TourTarget>
+      )}
+
+      {/* Lessive faite : tout redevient propre d'un geste */}
+      {stateFilter === 'dirty' && dirty.length > 0 && (
+        <Button
+          label={dirty.length > 1 ? `Les ${dirty.length} sont propres` : 'Elle est propre'}
+          icon="check"
+          kind="soft"
+          onPress={() => { setClean(dirty.map((item) => item.id), true); setStateFilter('all'); }}
+          style={styles.washed}
+        />
+      )}
+
       {showFilters && (
-        <View style={[styles.panel, styles.panelContent]}>
-          <Text style={styles.panelLabel}>État</Text>
+        <View style={styles.panel}>
+          <Text style={styles.label}>Occasion</Text>
           <View style={styles.chips}>
-            {STATE_OPTIONS.map((o) => (
-              <Chip key={o.key} label={o.label} active={stateFilter === o.key} onPress={() => setStateFilter(o.key)} />
-            ))}
-          </View>
-
-          <Text style={styles.panelLabel}>Occasion</Text>
-          <View style={styles.chips}>
-            <Chip label="Toutes" active={styleFilter === null} onPress={() => setStyleFilter(null)} />
             {STYLE_OPTIONS.map((s) => (
-              <Chip key={s.key} label={s.label} active={styleFilter === s.key} onPress={() => setStyleFilter(s.key)} />
+              <Chip key={s.key} label={s.label} active={styleFilter === s.key} onPress={() => setStyleFilter((cur) => (cur === s.key ? null : s.key))} />
             ))}
           </View>
-
-          <Text style={styles.panelLabel}>Couleur</Text>
+          <Text style={styles.label}>Couleur</Text>
           <View style={styles.swatches}>
             {COLOR_ORDER.map((c) => (
               <Pressable
                 key={c}
                 onPress={() => setColorFilter((cur) => (cur === c ? null : c))} // retoucher la couleur la désélectionne
                 style={styles.swatchWrap}
+                accessibilityRole="button"
+                accessibilityLabel={c}
+                accessibilityState={{ selected: colorFilter === c }}
               >
                 <View style={[styles.swatch, { backgroundColor: COLOR_HEX[c] }, colorFilter === c && styles.swatchActive]} />
                 <Text style={styles.swatchLabel}>{c}</Text>
@@ -435,51 +400,57 @@ export default function WardrobeScreen() {
   );
 
   return (
-    <AuroraScreen>
+    <Screen>
       <FlatList
         data={visible}
         ListHeaderComponent={listHeader}
         keyExtractor={(i) => i.id}
-        numColumns={2}
+        numColumns={COLUMNS}
         columnWrapperStyle={styles.row}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
           items.length === 0 ? (
-            <Text style={styles.empty}>Ton dressing est vide. Ajoute un premier vêtement avec « Photo » ou « Galerie ».</Text>
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>Commence par ce que tu portes le plus : cinq ou six pièces suffisent pour une première tenue.</Text>
+              <TourTarget id="wardrobe-add"><AddMethods onChoose={add} /></TourTarget>
+            </View>
           ) : (
-            <View style={styles.emptyBox}>
-              <Text style={styles.empty}>Aucun vêtement ne correspond à ces filtres.</Text>
-              <Pressable style={[styles.btn, styles.btnGhost, { alignSelf: 'flex-start' }]} onPress={resetFilters}>
-                <Text style={styles.btnGhostText}>Réinitialiser les filtres</Text>
-              </Pressable>
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>Aucun vêtement ne correspond à ces filtres.</Text>
+              <Button label="Tout afficher" kind="soft" onPress={resetFilters} style={styles.reset} />
             </View>
           )
         }
         renderItem={({ item }) => (
-          <Pressable style={[styles.card, !item.clean && styles.cardDirty]} onPress={() => openEdit(item)}>
-            <Image source={{ uri: item.uri }} style={styles.cardImg} resizeMode="contain" />
-            <View style={styles.cardInfo}>
-              {allColors(item).map((c) => (
-                <View key={c} style={[styles.dot, { backgroundColor: COLOR_HEX[c] }]} />
-              ))}
-              <Text style={styles.cardLabel} numberOfLines={1}>{TYPE_LABELS[item.type]}</Text>
+          <Pressable
+            style={({ pressed }) => [{ width: cardWidth }, pressed && styles.pressed]}
+            onPress={() => openEdit(item)}
+            onLongPress={() => toggleClean(item)}
+            accessibilityRole="button"
+            accessibilityLabel={`${TYPE_LABELS[item.type]} ${allColors(item).join(' et ')}${item.clean ? '' : ', à laver'}`}
+            accessibilityHint={item.clean ? 'Appui long : à laver' : 'Appui long : propre'}
+          >
+            <View style={styles.tile}>
+              <Image source={{ uri: item.uri }} style={[styles.photo, !item.clean && stateFilter !== 'dirty' && styles.photoDirty]} resizeMode="contain" />
+              {!item.clean && (
+                <View style={styles.dirtyTag}>
+                  <MaterialCommunityIcons name="washing-machine" size={16} color={Palette.onInk} />
+                </View>
+              )}
             </View>
-            <Pressable
-              style={[styles.cleanBtn, item.clean ? styles.cleanOk : styles.cleanKo]}
-              onPress={() => setClean([item.id], !item.clean)}
-            >
-              <MaterialCommunityIcons
-                name={item.clean ? 'check-circle-outline' : 'washing-machine'}
-                size={16}
-                color={item.clean ? Palette.success : Palette.warning}
-              />
-              <Text style={styles.cleanText}>{item.clean ? 'Propre' : 'Sale · marquer lavé'}</Text>
-            </Pressable>
+            <Text style={styles.cardLabel} numberOfLines={1}>{TYPE_LABELS[item.type]}</Text>
           </Pressable>
         )}
       />
 
+      {items.length > 0 && (
+        <FloatingAction label="Ajouter" tourId="wardrobe-add" onPress={() => setAdding(true)} />
+      )}
+
+      <AddClothesSheet visible={adding} onClose={() => setAdding(false)} onChoose={add} />
+      <WardrobeStats visible={statsOpen} onClose={() => setStatsOpen(false)} items={items} />
       <OutfitImportModal visible={outfitImportOpen} onClose={() => setOutfitImportOpen(false)} onImported={reload} />
+      <ShopImportModal visible={shopImportOpen} onClose={() => { setShopImportOpen(false); reload(); }} />
 
       <Modal visible={authOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAuthOpen(false)}>
         {authOpen && (
@@ -491,244 +462,164 @@ export default function WardrobeScreen() {
         )}
       </Modal>
 
-      {/* Fenêtre d'ajout / de modification : type, couleurs, style, motif */}
-      <Modal visible={draftUri !== null} animationType="slide" onRequestClose={closeForm}>
-        <SafeAreaProvider>
-          <SafeAreaView style={styles.safe}>
-            <ScrollView contentContainerStyle={styles.form}>
-              <Text style={styles.formTitle}>{editingId ? 'Modifier le vêtement' : batchQueue.length ? `Vêtement · ${batchQueue.length + 1} photos restantes` : 'Nouveau vêtement'}</Text>
+      {/* Fiche d'un vêtement : ajout ou modification */}
+      <Modal visible={draftUri !== null} animationType="slide" presentationStyle="pageSheet" onRequestClose={closeForm}>
+        <Screen>
+          <Header
+            title={editingId ? TYPE_LABELS[type] : 'Nouveau vêtement'}
+            subtitle={!editingId && batchQueue.length ? `Encore ${batchQueue.length} photo${plural(batchQueue.length)} après celle-ci` : undefined}
+            onClose={closeForm}
+          />
+          <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+            {draftUri && (
+              <View style={styles.preview}>
+                <Image source={{ uri: draftUri }} style={styles.photo} resizeMode="contain" />
+              </View>
+            )}
+            <View style={styles.photoActions}>
+              <Button label="Rogner" icon="crop" kind="soft" onPress={() => setCropping(true)} disabled={removingBackground || !draftUri} style={styles.half} />
+              <Button label="Retirer le fond" icon="image-filter-center-focus-strong-outline" kind="soft" onPress={applyBackgroundRemoval} busy={removingBackground} disabled={!draftUri} style={styles.half} />
+            </View>
+            <ImageCropModal
+              uri={cropping ? draftUri : null}
+              onCancel={() => setCropping(false)}
+              onDone={({ uri, base64, mime }) => {
+                setCropping(false);
+                setDraftUri(uri);
+                // Nouveau vêtement pas encore reconnu : la photo recadrée est mieux analysée
+                if (!editingId && !aiApplied && base64) runRecognition(base64, mime);
+              }}
+            />
+            {!isSubjectLiftAvailable() && (
+              <Text style={styles.hint}>Pour retirer le fond, la photo est envoyée au service de détourage. Il faut être connecté à ton compte.</Text>
+            )}
 
-              {draftUri && (
-                <View style={styles.previewWrap}>
-                  <Image source={{ uri: draftUri }} style={styles.preview} resizeMode="contain" />
+            {/* Reconnaissance automatique (ajout uniquement) */}
+            {(analyzing || aiApplied || aiFailed) && (
+              <View style={styles.banner}>
+                {analyzing
+                  ? <ActivityIndicator size="small" color={Palette.accent} />
+                  : <MaterialCommunityIcons name={aiApplied ? 'creation' : 'pencil-outline'} size={20} color={Palette.accent} />}
+                <Text style={styles.bannerText}>
+                  {analyzing ? 'L’app reconnaît ton vêtement…' : aiApplied ? 'Rempli automatiquement : corrige si besoin.' : 'Vêtement non reconnu : remplis la fiche à la main.'}
+                </Text>
+              </View>
+            )}
+
+            {editing && (
+              <>
+                <Text style={styles.label}>État</Text>
+                <View style={styles.chips}>
+                  <Chip label="Propre" icon="check" active={editing.clean} onPress={() => setClean([editing.id], true)} />
+                  <Chip label="À laver" icon="washing-machine" active={!editing.clean} onPress={() => setClean([editing.id], false)} />
                 </View>
-              )}
-              <View style={styles.photoActions}>
-                <Pressable
-                  style={[styles.btn, styles.btnGhost]}
-                  onPress={() => setCropping(true)}
-                  disabled={removingBackground || !draftUri}
-                  accessibilityRole="button"
-                >
-                  <MaterialCommunityIcons name="crop" size={18} color={Palette.accent} />
-                  <Text style={styles.btnGhostText}>Rogner</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.btn, styles.btnGhost]}
-                  onPress={applyBackgroundRemoval}
-                  disabled={removingBackground || !draftUri}
-                  accessibilityRole="button"
-                >
-                  {removingBackground
-                    ? <ActivityIndicator size="small" />
-                    : <MaterialCommunityIcons name="image-filter-center-focus-strong-outline" size={18} color={Palette.accent} />}
-                  <Text style={styles.btnGhostText}>{removingBackground ? 'Détourage en cours…' : 'Retirer le fond'}</Text>
-                </Pressable>
-              </View>
-              <ImageCropModal
-                uri={cropping ? draftUri : null}
-                onCancel={() => setCropping(false)}
-                onDone={({ uri, base64 }) => {
-                  setCropping(false);
-                  setDraftUri(uri);
-                  // Nouveau vêtement pas encore reconnu : la photo recadrée est mieux analysée
-                  if (!editingId && !aiApplied && base64) runRecognition(base64, 'image/jpeg');
-                }}
-              />
-              <Text style={styles.cutoutHint}>La photo est envoyée au service de détourage après ton appui. Il faut être connecté à ton compte (Profil).</Text>
+              </>
+            )}
 
-              {/* Bandeau de reconnaissance automatique (ajout uniquement) */}
-              {analyzing && (
-                <View style={styles.banner}>
-                  <ActivityIndicator size="small" />
-                  <Text style={styles.bannerText}>Analyse du vêtement en cours…</Text>
-                </View>
-              )}
-              {aiApplied && !analyzing && (
-                <View style={styles.banner}>
-                  <MaterialCommunityIcons name="creation" size={18} color={Palette.accent} />
-                  <Text style={styles.bannerText}>Suggestion automatique : vérifie et corrige si besoin.</Text>
-                </View>
-              )}
-              {aiFailed && !analyzing && (
-                <Text style={styles.note}>Reconnaissance indisponible, remplis les champs à la main.</Text>
-              )}
-
-              <Text style={styles.label}>Vêtement</Text>
+            <Text style={styles.label}>Vêtement</Text>
+            <View style={styles.chips}>
+              {TYPE_ORDER.filter((t) => !isAccessory(t)).map((t) => <Chip key={t} label={TYPE_LABELS[t]} active={type === t} onPress={() => setType(t)} />)}
+            </View>
+            <Text style={styles.label}>ou accessoire</Text>
+            <View style={styles.chips}>
+              {TYPE_ORDER.filter(isAccessory).map((t) => <Chip key={t} label={TYPE_LABELS[t]} active={type === t} onPress={() => setType(t)} />)}
+            </View>
+            {isJacket(type) && (
               <View style={styles.chips}>
-                {TYPE_ORDER.filter((t) => !isAccessory(t)).map((t) => <Chip key={t} label={TYPE_LABELS[t]} active={type === t} onPress={() => setType(t)} />)}
+                <Chip label="Imperméable" icon="umbrella-outline" active={waterproof} onPress={() => setWaterproof((value) => !value)} />
               </View>
-              <Text style={styles.label}>Accessoire</Text>
-              <View style={styles.chips}>
-                {TYPE_ORDER.filter(isAccessory).map((t) => <Chip key={t} label={TYPE_LABELS[t]} active={type === t} onPress={() => setType(t)} />)}
-              </View>
+            )}
 
-              <Text style={styles.label}>Couleurs</Text>
-              <Text style={styles.hintInline}>
-                Touche jusqu&apos;à {MAX_COLORS} couleurs. Le numéro 1 est la couleur principale.
-              </Text>
-              <View style={styles.swatches}>
-                {COLOR_ORDER.map((c) => {
-                  const rank = selColors.indexOf(c); // -1 si non sélectionnée
-                  return (
-                    <Pressable key={c} onPress={() => toggleColor(c)} style={styles.swatchWrap}>
-                      <View>
-                        <View style={[styles.swatch, { backgroundColor: COLOR_HEX[c] }, rank >= 0 && styles.swatchActive]} />
-                        {rank >= 0 && (
-                          <View style={styles.badge}>
-                            <Text style={styles.badgeText}>{rank + 1}</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Text style={styles.swatchLabel}>{c}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+            <Text style={styles.label}>Couleurs</Text>
+            <Text style={styles.hint}>Jusqu’à {MAX_COLORS}, en commençant par la principale.</Text>
+            <View style={styles.swatches}>
+              {COLOR_ORDER.map((c) => {
+                const rank = selColors.indexOf(c); // -1 si non sélectionnée
+                return (
+                  <Pressable key={c} onPress={() => toggleColor(c)} style={styles.swatchWrap} accessibilityRole="button" accessibilityLabel={c} accessibilityState={{ selected: rank >= 0 }}>
+                    <View>
+                      <View style={[styles.swatch, { backgroundColor: COLOR_HEX[c] }, rank >= 0 && styles.swatchActive]} />
+                      {rank >= 0 && (
+                        <View style={styles.badge}>
+                          <Text style={styles.badgeText}>{rank + 1}</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={styles.swatchLabel}>{c}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
-              <Text style={styles.label}>Occasions</Text>
-              <View style={styles.chips}>
-                {STYLE_OPTIONS.map((s) => (
-                  <Chip key={s.key} label={s.label} active={selStyles.includes(s.key)} onPress={() => toggleStyle(s.key)} />
-                ))}
-              </View>
+            <Text style={styles.label}>Je le porte pour</Text>
+            <View style={styles.chips}>
+              {STYLE_OPTIONS.map((s) => (
+                <Chip key={s.key} label={s.label} active={selStyles.includes(s.key)} onPress={() => toggleStyle(s.key)} />
+              ))}
+            </View>
 
-              <Text style={styles.label}>Motif</Text>
-              <View style={styles.chips}>
-                <Chip label="Uni" active={pattern === 'uni'} onPress={() => setPattern('uni')} />
-                <Chip label="À motifs" active={pattern === 'motif'} onPress={() => setPattern('motif')} />
-              </View>
+            <Text style={styles.label}>Motif</Text>
+            <View style={styles.chips}>
+              <Chip label="Uni" active={pattern === 'uni'} onPress={() => setPattern('uni')} />
+              <Chip label="À motifs" active={pattern === 'motif'} onPress={() => setPattern('motif')} />
+            </View>
 
-              <Text style={styles.label}>Prix payé (facultatif, en €)</Text>
-              <TextInput style={styles.formInput} keyboardType="decimal-pad" value={priceText} onChangeText={setPriceText} placeholder="0,00" placeholderTextColor={Palette.textSecondary} />
-              {isJacket(type) && <Chip label={waterproof ? 'Veste imperméable ✓' : 'Veste imperméable ?'} active={waterproof} onPress={() => setWaterproof((value) => !value)} />}
+            <Text style={styles.label}>Prix payé, si tu veux suivre son coût par port</Text>
+            <TextInput style={styles.formInput} keyboardType="decimal-pad" value={priceText} onChangeText={setPriceText} placeholder="0,00 €" placeholderTextColor={Palette.textSecondary} />
 
-              <View style={styles.actions}>
-                <Pressable style={[styles.btn, styles.btnGhost]} onPress={closeForm}>
-                  <Text style={styles.btnGhostText}>Annuler</Text>
-                </Pressable>
-                <Pressable style={styles.btn} onPress={save}>
-                  <Text style={styles.btnText}>Enregistrer</Text>
-                </Pressable>
-              </View>
-
-              {/* Suppression : uniquement en modification */}
-              {editingId && (
-                <Pressable style={styles.deleteBtn} onPress={confirmDelete}>
-                  <MaterialCommunityIcons name="trash-can-outline" size={18} color={Palette.danger} />
-                  <Text style={styles.deleteText}>Supprimer ce vêtement</Text>
-                </Pressable>
-              )}
-            </ScrollView>
+            {/* Suppression : uniquement en modification */}
+            {editingId && <Button label="Supprimer ce vêtement" icon="trash-can-outline" kind="danger" onPress={confirmDelete} />}
+          </ScrollView>
+          <SafeAreaView edges={['bottom']} style={styles.formFooter}>
+            <Button label="Enregistrer" onPress={save} />
           </SafeAreaView>
-        </SafeAreaProvider>
+        </Screen>
       </Modal>
-    </AuroraScreen>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Palette.background },
-  listHeader: { marginHorizontal: -16 },
-  top: { paddingHorizontal: 16, paddingTop: 12, gap: 20 },
-  hero: { alignItems: 'center', paddingTop: 16 },
-  heroLabel: { color: Palette.white, fontSize: 17, fontWeight: '500', opacity: 0.9 },
-  heroCount: { color: Palette.white, fontSize: 64, lineHeight: 72, fontWeight: '700', letterSpacing: -1.5 },
-  heroSub: { color: Palette.textSecondary, fontSize: 15, fontWeight: '500' },
-  roundActions: { flexDirection: 'row', alignItems: 'flex-start' },
-  title: { fontSize: 28, fontWeight: '700', color: Palette.text, letterSpacing: -0.5 },
-  actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  link: { color: Palette.accent, fontWeight: '600' },
+  half: { flex: 1, paddingHorizontal: 12 },
+  list: { paddingHorizontal: 20, paddingBottom: TabBarSpace + 60 },
+  listHeader: { marginHorizontal: -20, paddingBottom: 16 },
+  row: { gap: GAP, marginBottom: 16 },
+  tabs: { gap: 8, paddingHorizontal: 20 },
+  washed: { marginHorizontal: 20, marginTop: 14 },
+  panel: { marginHorizontal: 20, marginTop: 14, padding: 16, gap: 10, borderRadius: Radius.card, backgroundColor: Palette.surface },
 
-  // Onglets de catégories
-  tabsScroll: { flexGrow: 0, flexShrink: 0, height: 44, marginTop: 12 },
-  tabs: { paddingHorizontal: 16, gap: 8, alignItems: 'center' },
-  tab: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: Palette.surface,
+  pressed: { opacity: 0.7 },
+  tile: { aspectRatio: 0.86, borderRadius: Radius.tile, padding: 8, backgroundColor: Palette.studio },
+  photo: { flex: 1 },
+  photoDirty: { opacity: 0.35 },
+  dirtyTag: {
+    position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.ink,
   },
-  tabActive: { backgroundColor: Palette.white },
-  tabText: { color: Palette.textSecondary, fontWeight: '600' },
-  tabTextActive: { color: Palette.black },
-  tabCount: { color: Palette.textSecondary, fontSize: 12, fontWeight: '600' },
-  tabCountActive: { color: Palette.black },
+  cardLabel: { color: Palette.text, fontSize: 14, fontWeight: '500', marginTop: 6, textAlign: 'center' },
 
-  // Filtres
-  filterBar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 16, paddingVertical: 10,
-  },
-  filterBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: Palette.surfaceRaised,
-  },
-  filterBtnText: { fontWeight: '600', color: Palette.text },
-  filterBadge: {
-    minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
-    backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center',
-  },
-  filterBadgeText: { color: Palette.onAccent, fontSize: 11, fontWeight: '700' },
-  panel: { marginHorizontal: 16, marginBottom: 8, backgroundColor: Palette.surface, borderRadius: 24 },
-  panelContent: { padding: 14, gap: 10 },
-  panelLabel: { fontWeight: '600', fontSize: 14, marginTop: 4, color: Palette.text },
+  empty: { gap: 8 },
+  emptyText: { color: Palette.textSecondary, fontSize: 16, lineHeight: 23, marginBottom: 4 },
+  reset: { alignSelf: 'flex-start' },
 
-  // Liste
-  list: { paddingHorizontal: 16, gap: 12, paddingBottom: 140 }, // marge basse : barre d'onglets flottante
-  row: { gap: 12 },
-  empty: { color: Palette.textSecondary, textAlign: 'center', backgroundColor: Palette.surface, borderRadius: 24, padding: 24, overflow: 'hidden' },
-  emptyBox: { gap: 12, marginTop: 24 },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: Palette.accent, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 999,
-  },
-  btnText: { color: Palette.onAccent, fontWeight: '600' },
-  btnGhost: { backgroundColor: Palette.surfaceRaised },
-  btnGhostText: { color: Palette.text, fontWeight: '600' },
-  card: { flex: 1, backgroundColor: Palette.surface, borderRadius: 22, padding: 10, gap: 8 },
-  cardDirty: { opacity: 0.6 },
-  cardImg: { width: '100%', aspectRatio: 1, borderRadius: 14, backgroundColor: Palette.studio },
-  cardInfo: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: Palette.hairline },
-  cardLabel: { flexShrink: 1, marginLeft: 2, color: Palette.text },
-  cleanBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 8 },
-  cleanOk: { backgroundColor: 'rgba(52,211,153,0.18)' },
-  cleanKo: { backgroundColor: 'rgba(251,191,36,0.18)' },
-  cleanText: { color: Palette.text, fontSize: 12, fontWeight: '600' },
-
-  // Formulaire
-  form: { padding: 20, gap: 12, paddingBottom: 40 },
-  formTitle: { fontSize: 22, fontWeight: '700', color: Palette.text },
-  formInput: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: Palette.surfaceRaised, color: Palette.text },
-  preview: { width: '100%', aspectRatio: 1 },
-  photoActions: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
-  previewWrap: { borderRadius: 18, overflow: 'hidden', backgroundColor: Palette.studio, padding: 16 },
-  cutoutHint: { color: Palette.textSecondary, textAlign: 'center', fontSize: 12, marginTop: -4 },
-  banner: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: Palette.accentSoft, borderRadius: 14, padding: 12,
-  },
-  bannerText: { flexShrink: 1, color: Palette.text },
-  note: { color: Palette.warning },
-  hintInline: { color: Palette.textSecondary, fontSize: 13, marginTop: -6 },
-  label: { fontSize: 16, fontWeight: '600', marginTop: 8, color: Palette.text },
+  form: { paddingHorizontal: 20, paddingBottom: 28, gap: 10 },
+  formFooter: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
+  preview: { height: 280, padding: 18, borderRadius: Radius.card, backgroundColor: Palette.studio },
+  photoActions: { flexDirection: 'row', gap: 10 },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: Radius.tile, backgroundColor: Palette.accentSoft },
+  bannerText: { flex: 1, color: Palette.text, fontSize: 15, lineHeight: 20 },
+  label: { color: Palette.text, fontSize: 16, fontWeight: '700', marginTop: 10 },
+  hint: { color: Palette.textSecondary, fontSize: 14, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: Palette.surfaceRaised },
-  chipActive: { backgroundColor: Palette.accent },
-  chipText: { color: Palette.textSecondary },
-  chipTextActive: { color: Palette.onAccent },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  swatchWrap: { alignItems: 'center', width: 56 },
-  swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: Palette.hairline },
+  swatchWrap: { alignItems: 'center', gap: 4, width: 52 },
+  swatch: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: Palette.hairline },
   swatchActive: { borderWidth: 3, borderColor: Palette.accent },
-  swatchLabel: { fontSize: 11, marginTop: 2, color: Palette.textSecondary },
+  swatchLabel: { color: Palette.textSecondary, fontSize: 13 },
   badge: {
-    position: 'absolute', top: -4, right: -6, width: 18, height: 18, borderRadius: 9,
-    backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', top: -4, right: -6, width: 20, height: 20, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.accentFill,
   },
-  badgeText: { color: Palette.onAccent, fontSize: 11, fontWeight: '700' },
-  deleteBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    marginTop: 16, paddingVertical: 14, borderRadius: 14, borderWidth: 1, borderColor: Palette.danger,
-  },
-  deleteText: { color: Palette.danger, fontWeight: '600' },
+  badgeText: { color: Palette.onAccent, fontSize: 12, fontWeight: '700' },
+  formInput: { minHeight: 52, borderRadius: Radius.tile, paddingHorizontal: 16, fontSize: 17, color: Palette.text, backgroundColor: Palette.surfaceRaised },
 });

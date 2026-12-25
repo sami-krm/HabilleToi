@@ -3,12 +3,15 @@ import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
-import AuroraScreen from '@/components/AuroraScreen';
+import { Button } from '@/components/Button';
+import { Header } from '@/components/Header';
 import ImageCropModal from '@/components/ImageCropModal';
+import { ListRow } from '@/components/ListRow';
+import Screen from '@/components/Screen';
 import { COLOR_HEX, TYPE_LABELS } from '@/constants/clothing';
-import { Palette } from '@/constants/theme';
+import { Palette, Radius } from '@/constants/theme';
 import { isSubjectLiftAvailable, liftSubject } from '@/modules/subject-lift';
 import { analyzeOutfitPhoto, cropPiece, cutoutPiece, isUsableMask, type DetectedPiece } from '@/services/outfitAI';
 import { loadWardrobe, saveWardrobe } from '@/storage/wardrobeStorage';
@@ -171,44 +174,34 @@ function OutfitImport({ onClose, onImported }: Omit<Props, 'visible'>) {
   const pendingShots = pieces.filter((p) => p.selected && p.shot === 'pending').length;
 
   return (
-    <AuroraScreen variant="hero">
-      <View style={styles.header}>
-        <View style={styles.headerSpacer} />
-        <Text style={styles.headerTitle}>Photo de tenue</Text>
-        <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={8} accessibilityLabel="Fermer">
-          <MaterialCommunityIcons name="close" size={22} color={Palette.white} />
-        </Pressable>
-      </View>
+    <Screen>
+      {phase === 'review' || phase === 'saving'
+        ? <Header title={`${pieces.length} pièce${pieces.length > 1 ? 's trouvées' : ' trouvée'}`} subtitle="Décoche ce que tu ne veux pas ajouter" onClose={onClose} />
+        : <Header title="Photo de tenue" subtitle="L’app repère chaque pièce et la découpe" onClose={onClose} />}
 
       <ImageCropModal
         uri={toCrop?.uri ?? null}
         cancelLabel="Photo entière"
         onCancel={() => { if (toCrop) analyze(toCrop); }}
-        onDone={({ uri, base64, width, height }) => analyze({ uri, base64, mime: 'image/jpeg', width, height })}
+        onDone={analyze}
       />
 
       {phase === 'pick' && (
-        <ScrollView contentContainerStyle={styles.body}>
-          <Animated.View entering={FadeInDown.duration(400)} style={styles.intro}>
-            <View style={styles.introIcon}><MaterialCommunityIcons name="human-handsup" size={40} color={Palette.white} /></View>
-            <Text style={styles.title}>Ajoute toute ta tenue d’un coup</Text>
-            <Text style={styles.subtitle}>
-              Prends-toi en photo en pied : l’app repère chaque vêtement et accessoire, puis découpe chaque pièce pour l’afficher comme sur un site de vente.
-            </Text>
-          </Animated.View>
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-          <View style={styles.pickRow}>
-            <Pressable style={styles.pickBtn} onPress={() => pick('camera')}>
-              <MaterialCommunityIcons name="camera" size={30} color={Palette.text} />
-              <Text style={styles.pickText}>Prendre une photo</Text>
-            </Pressable>
-            <Pressable style={styles.pickBtn} onPress={() => pick('library')}>
-              <MaterialCommunityIcons name="image-multiple" size={30} color={Palette.text} />
-              <Text style={styles.pickText}>Choisir dans la galerie</Text>
-            </Pressable>
+        <>
+          <ScrollView contentContainerStyle={styles.body}>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+            <View>
+              <ListRow icon="human-male-height" title="En pied" subtitle="De la tête aux chaussures, bras un peu écartés" />
+              <ListRow icon="white-balance-sunny" title="En pleine lumière" subtitle="Face à une fenêtre, les couleurs sont justes" />
+              <ListRow icon="wall" title="Devant un fond simple" subtitle="Un mur uni aide à bien séparer les vêtements" />
+            </View>
+          </ScrollView>
+          <View style={styles.footer}>
+            <Text style={styles.note}>La photo est envoyée à Gemini pour l’analyse.</Text>
+            <Button label="Prendre une photo" icon="camera" onPress={() => pick('camera')} />
+            <Button label="Choisir dans la galerie" icon="image-multiple" kind="soft" onPress={() => pick('library')} />
           </View>
-          <Text style={styles.privacy}>La photo est envoyée à Gemini pour l’analyse. Il faut être connecté à ton compte.</Text>
-        </ScrollView>
+        </>
       )}
 
       {phase === 'analyzing' && photo && (
@@ -224,12 +217,11 @@ function OutfitImport({ onClose, onImported }: Omit<Props, 'visible'>) {
       {(phase === 'review' || phase === 'saving') && (
         <>
           <ScrollView contentContainerStyle={styles.body}>
-            <Text style={styles.title}>{pieces.length} pièce{pieces.length > 1 ? 's' : ''} trouvée{pieces.length > 1 ? 's' : ''}</Text>
-            <Text style={styles.subtitle}>Décoche ce que tu ne veux pas ajouter.</Text>
             <View style={styles.grid}>
               {pieces.map((p, i) => (
                 <Animated.View key={p.key} entering={FadeIn.delay(i * 80)} style={styles.cell}>
-                  <Pressable onPress={() => patchPiece(p.key, { selected: !p.selected })} style={[styles.card, !p.selected && styles.cardOff]}>
+                  <Pressable onPress={() => patchPiece(p.key, { selected: !p.selected })} style={!p.selected && styles.cardOff}
+                    accessibilityRole="checkbox" accessibilityLabel={`${TYPE_LABELS[p.type]}, ${p.label}`} accessibilityState={{ checked: p.selected }}>
                     <View style={styles.shot}>
                       {p.shot === 'done' && p.shotUri
                         ? <Image source={{ uri: p.shotUri }} style={[styles.shotImg, styles.shotImgPadded]} resizeMode="contain" />
@@ -261,73 +253,53 @@ function OutfitImport({ onClose, onImported }: Omit<Props, 'visible'>) {
             </View>
           </ScrollView>
           <View style={styles.footer}>
-            {pendingShots > 0 && <Text style={styles.footerHint}>Encore {pendingShots} pièce{pendingShots > 1 ? 's' : ''} à découper…</Text>}
-            <Pressable
-              style={[styles.primary, (selectedCount === 0 || phase === 'saving') && styles.primaryOff]}
-              disabled={selectedCount === 0 || phase === 'saving'}
+            {pendingShots > 0 && <Text style={styles.note}>Encore {pendingShots} pièce{pendingShots > 1 ? 's' : ''} à découper…</Text>}
+            <Button
+              label={`Ajouter ${selectedCount} pièce${selectedCount > 1 ? 's' : ''} au dressing`}
               onPress={save}
-            >
-              {phase === 'saving'
-                ? <ActivityIndicator color={Palette.black} />
-                : <Text style={styles.primaryText}>Ajouter {selectedCount} pièce{selectedCount > 1 ? 's' : ''} au dressing</Text>}
-            </Pressable>
+              busy={phase === 'saving'}
+              disabled={selectedCount === 0}
+            />
           </View>
         </>
       )}
-    </AuroraScreen>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12 },
-  headerSpacer: { width: 40 },
-  headerTitle: { color: Palette.white, fontSize: 17, fontWeight: '700' },
-  closeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center' },
-  body: { padding: 16, paddingBottom: 40, gap: 16 },
+  body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 32, gap: 16 },
+  error: { color: Palette.danger, fontSize: 16, lineHeight: 22, fontWeight: '600' },
 
-  intro: { alignItems: 'center', gap: 12, paddingTop: 24, paddingBottom: 8 },
-  introIcon: { width: 84, height: 84, borderRadius: 42, backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center' },
-  title: { color: Palette.white, fontSize: 26, fontWeight: '700', letterSpacing: -0.4, textAlign: 'center' },
-  subtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  error: { color: Palette.white, backgroundColor: 'rgba(255,107,122,0.22)', borderRadius: 14, padding: 12, overflow: 'hidden' },
-  pickRow: { flexDirection: 'row', gap: 12 },
-  pickBtn: { flex: 1, alignItems: 'center', gap: 10, paddingVertical: 26, borderRadius: 24, backgroundColor: Palette.surface },
-  pickText: { color: Palette.text, fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  privacy: { color: Palette.textSecondary, fontSize: 12, textAlign: 'center' },
-
-  analyzing: { flex: 1, padding: 16, gap: 16 },
-  analyzingPhoto: { flex: 1, borderRadius: 28, backgroundColor: Palette.surface },
+  analyzing: { flex: 1, paddingHorizontal: 20, paddingBottom: 32 },
+  analyzingPhoto: { flex: 1, borderRadius: Radius.card, backgroundColor: Palette.surface },
   analyzingBadge: {
-    position: 'absolute', alignSelf: 'center', bottom: 48, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12,
+    position: 'absolute', alignSelf: 'center', bottom: 56, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: 'rgba(14,10,36,0.78)', borderRadius: Radius.pill, paddingHorizontal: 18, paddingVertical: 12,
   },
-  analyzingText: { color: Palette.white, fontWeight: '600' },
+  analyzingText: { color: Palette.white, fontSize: 16, fontWeight: '600' },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  cell: { width: '47.5%' },
-  card: { backgroundColor: Palette.surface, borderRadius: 22, padding: 8, gap: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 20 },
+  cell: { width: '48%' },
   cardOff: { opacity: 0.45 },
-  shot: { aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: Palette.studio },
+  shot: { aspectRatio: 1, borderRadius: Radius.tile, overflow: 'hidden', backgroundColor: Palette.studio },
   shotImg: { width: '100%', height: '100%' },
   shotImgPadded: { margin: '6%', width: '88%', height: '88%' },
   shotBlur: { opacity: 0.9 },
-  shotOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)' },
-  shotOverlayText: { color: Palette.white, fontSize: 12, fontWeight: '600' },
+  shotOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: 'rgba(14,10,36,0.45)' },
+  shotOverlayText: { color: Palette.white, fontSize: 14, fontWeight: '600' },
   check: {
-    position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13,
-    borderWidth: 2, borderColor: Palette.white, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', top: 8, right: 8, width: 28, height: 28, borderRadius: 14,
+    borderWidth: 2, borderColor: Palette.white, backgroundColor: 'rgba(14,10,36,0.25)', alignItems: 'center', justifyContent: 'center',
   },
-  checkOn: { backgroundColor: Palette.accent, borderColor: Palette.accent },
-  cardType: { color: Palette.text, fontSize: 15, fontWeight: '700', marginHorizontal: 4 },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginHorizontal: 4, marginBottom: 4 },
-  cardLabel: { color: Palette.textSecondary, fontSize: 12, flexShrink: 1, marginLeft: 2 },
-  cardWarn: { color: Palette.warning, fontSize: 11, marginHorizontal: 4 },
-  retry: { color: Palette.accent, fontSize: 12, fontWeight: '700', marginHorizontal: 4, marginTop: 4, marginBottom: 4 },
-  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: Palette.hairline },
+  checkOn: { backgroundColor: Palette.accentFill },
+  cardType: { color: Palette.text, fontSize: 16, fontWeight: '700', marginTop: 8 },
+  cardMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  cardLabel: { color: Palette.textSecondary, fontSize: 14, flexShrink: 1, marginLeft: 2 },
+  cardWarn: { color: Palette.warning, fontSize: 14, lineHeight: 19, marginTop: 6 },
+  retry: { color: Palette.accent, fontSize: 15, fontWeight: '700', marginTop: 4 },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: Palette.hairline },
 
-  footer: { paddingHorizontal: 16, paddingBottom: 24, paddingTop: 8, gap: 10 },
-  footerHint: { color: Palette.textSecondary, fontSize: 13, textAlign: 'center' },
-  primary: { backgroundColor: Palette.white, borderRadius: 999, paddingVertical: 17, alignItems: 'center' },
-  primaryOff: { opacity: 0.35 },
-  primaryText: { color: Palette.black, fontSize: 16, fontWeight: '700' },
+  footer: { paddingHorizontal: 20, paddingBottom: 28, paddingTop: 8, gap: 10 },
+  note: { color: Palette.textSecondary, fontSize: 14, lineHeight: 19, textAlign: 'center' },
 });

@@ -1,17 +1,21 @@
-import AuroraScreen from '@/components/AuroraScreen';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMemo, type ComponentProps } from 'react';
+import * as Haptics from 'expo-haptics';
+import { useMemo } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/Button';
+import { Header } from '@/components/Header';
+import { OutfitBoard } from '@/components/OutfitBoard';
+import { ProgressBar } from '@/components/ProgressBar';
+import Screen from '@/components/Screen';
 import { COLOR_HEX, TYPE_LABELS, TYPE_PLURALS } from '@/constants/clothing';
-import { Palette } from '@/constants/theme';
+import { Palette, Radius, TabBarSpace, Type } from '@/constants/theme';
 import { PACK_ORDER } from '@/services/packingGenerator';
-import { formatDay, formatShort } from '@/services/tripDates';
+import { formatDay, formatShort, tripStatus } from '@/services/tripDates';
+import type { IconName } from '@/services/weatherIcon';
 import type { ClothingItem } from '@/types';
 import { allColors } from '@/types';
 import type { DayWeather, SavedTrip } from './tripTypes';
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 function weatherIcon(d: DayWeather): IconName {
   if (d.precipitation >= 1) return 'weather-rainy';
@@ -29,6 +33,7 @@ interface Props {
   onDelete: () => void;
 }
 
+/** Une valise : la météo du séjour, la liste à cocher, puis les tenues jour par jour. */
 export default function TripResult({ trip, wardrobe, onBack, onTogglePacked, onRegenerate, onDelete }: Props) {
   const byId = useMemo(() => new Map(wardrobe.map((i) => [i.id, i])), [wardrobe]);
   const items = trip.itemIds.map((id) => byId.get(id)).filter((i): i is ClothingItem => !!i);
@@ -45,91 +50,88 @@ export default function TripResult({ trip, wardrobe, onBack, onTogglePacked, onR
       { text: 'Supprimer', style: 'destructive', onPress: onDelete },
     ]);
 
-  return (
-    <AuroraScreen>
-      <ScrollView contentContainerStyle={styles.body}>
-        <View style={styles.header}>
-          <Pressable onPress={onBack} hitSlop={12}>
-            <MaterialCommunityIcons name="arrow-left" size={26} color={Palette.text} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title} numberOfLines={1}>{trip.place.name}</Text>
-            <Text style={styles.sub}>
-              {formatShort(trip.startDate)} → {formatShort(trip.endDate)}
-            </Text>
-          </View>
-        </View>
+  // Une autre sélection repart de zéro : on prévient si des pièces sont déjà cochées
+  const regenerate = () => {
+    if (packedCount === 0) return onRegenerate();
+    Alert.alert('Changer la sélection ?', 'Les pièces déjà cochées seront décochées.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Changer', onPress: onRegenerate },
+    ]);
+  };
 
+  return (
+    <Screen>
+      <Header
+        title={trip.place.name}
+        subtitle={`Du ${formatDay(trip.startDate)} au ${formatDay(trip.endDate)}, ${tripStatus(trip.startDate, trip.endDate).toLowerCase()}`}
+        onBack={onBack}
+      />
+      <ScrollView contentContainerStyle={styles.body}>
         {/* Météo du séjour */}
-        <View style={styles.weatherCard}>
-          <Text style={styles.range}>{lowest}° / {highest}°C</Text>
-          <Text style={styles.rainText}>
-            {rainDays === 0 ? 'Pas de pluie prévue' : `Pluie ${rainDays} jour${rainDays > 1 ? 's' : ''} sur ${days.length}`}
+        <View style={styles.weather}>
+          <Text style={styles.range}>
+            De {lowest}° à {highest}°, {rainDays === 0 ? 'pas de pluie prévue' : `pluie ${rainDays} jour${rainDays > 1 ? 's' : ''} sur ${days.length}`}
           </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dayStrip}>
             {days.map((d) => (
-              <View key={d.date} style={styles.dayChip}>
-                <Text style={styles.dayChipDate}>{formatDay(d.date)}</Text>
-                <MaterialCommunityIcons name={weatherIcon(d)} size={22} color={Palette.accent} />
-                <Text style={styles.dayChipTemp}>{Math.round(d.tMax)}°</Text>
-                <Text style={styles.dayChipMin}>{Math.round(d.tMin)}°</Text>
+              <View key={d.date} style={styles.dayWeather}>
+                <Text style={styles.small}>{formatDay(d.date)}</Text>
+                <MaterialCommunityIcons name={weatherIcon(d)} size={24} color={Palette.textSecondary} />
+                <Text style={styles.dayMax}>{Math.round(d.tMax)}°</Text>
+                <Text style={styles.small}>{Math.round(d.tMin)}°</Text>
               </View>
             ))}
           </ScrollView>
+          {trip.weather.estimated && (
+            <Text style={styles.small}>Estimation d’après les mêmes jours l’an dernier : le départ est trop loin pour une vraie prévision.</Text>
+          )}
         </View>
 
-        {trip.weather.estimated && (
-          <View style={styles.banner}>
-            <MaterialCommunityIcons name="information-outline" size={18} color={Palette.warning} />
-            <Text style={styles.bannerText}>
-              Ces dates sont trop lointaines pour une prévision : la météo est estimée d’après les mêmes jours l’an dernier.
-            </Text>
-          </View>
-        )}
+        {trip.notes.map((n) => <Text key={n} style={styles.note}>{n}</Text>)}
 
-        {trip.notes.map((n) => (
-          <View key={n} style={styles.banner}>
-            <MaterialCommunityIcons name="alert-circle-outline" size={18} color={Palette.warning} />
-            <Text style={styles.bannerText}>{n}</Text>
-          </View>
-        ))}
-
-        {/* Progression */}
-        <View style={styles.progressRow}>
-          <Text style={styles.sectionTitle}>Dans la valise</Text>
-          <Text style={styles.sub}>{packedCount} / {items.length} rangées</Text>
-        </View>
-        <View style={styles.barTrack}>
-          <View style={[styles.barFill, { width: `${items.length ? (packedCount / items.length) * 100 : 0}%` }]} />
-        </View>
+        {/* À cocher en faisant la valise */}
+        <Text style={styles.section}>
+          {items.length > 0 && packedCount === items.length ? 'Valise prête' : `${packedCount} sur ${items.length} dans la valise`}
+        </Text>
+        <ProgressBar value={packedCount} total={items.length} />
 
         {items.length === 0 && (
-          <Text style={styles.sub}>Aucun vêtement n’a pu être sélectionné. Ajoute des pièces dans ton dressing.</Text>
+          <Text style={styles.empty}>Aucun vêtement n’a pu être choisi. Ajoute des pièces dans ton dressing, puis change la sélection.</Text>
         )}
 
         {PACK_ORDER.map((type) => {
           const group = items.filter((i) => i.type === type);
           if (group.length === 0) return null;
           return (
-            <View key={type} style={styles.group}>
-              <Text style={styles.groupTitle}>{TYPE_PLURALS[type]} ({group.length})</Text>
+            <View key={type}>
+              <Text style={styles.groupTitle}>{TYPE_PLURALS[type]}</Text>
               {group.map((item) => {
                 const packed = trip.packed.includes(item.id);
                 return (
-                  <Pressable key={item.id} style={[styles.row, packed && styles.rowPacked]} onPress={() => onTogglePacked(item.id)}>
-                    <Image source={{ uri: item.uri }} style={styles.img} />
+                  <Pressable
+                    key={item.id}
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      onTogglePacked(item.id);
+                    }}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: packed }}
+                    accessibilityLabel={`${TYPE_LABELS[item.type]} ${allColors(item).join(' et ')}`}
+                  >
+                    <View style={[styles.photo, packed && styles.packed]}>
+                      <Image source={{ uri: item.uri }} style={styles.image} resizeMode="contain" />
+                    </View>
                     <View style={styles.rowInfo}>
-                      <Text style={styles.rowName}>{TYPE_LABELS[item.type]}</Text>
+                      <Text style={[styles.rowName, packed && styles.rowNamePacked]}>{TYPE_LABELS[item.type]}</Text>
                       <View style={styles.dots}>
-                        {allColors(item).map((c) => (
-                          <View key={c} style={[styles.dot, { backgroundColor: COLOR_HEX[c] }]} />
-                        ))}
-                        {!item.clean && <Text style={styles.dirty}>à laver avant de partir</Text>}
+                        {allColors(item).map((c) => <View key={c} style={[styles.dot, { backgroundColor: COLOR_HEX[c] }]} />)}
+                        {!item.clean && <Text style={styles.dirty}>À laver avant de partir</Text>}
                       </View>
                     </View>
                     <MaterialCommunityIcons
-                      name={packed ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
-                      size={26}
+                      name={packed ? 'check-circle' : 'circle-outline'}
+                      size={32}
                       color={packed ? Palette.success : Palette.textSecondary}
                     />
                   </Pressable>
@@ -140,86 +142,66 @@ export default function TripResult({ trip, wardrobe, onBack, onTogglePacked, onR
         })}
 
         {/* Tenues jour par jour */}
-        <Text style={styles.sectionTitle}>Jour par jour</Text>
+        {trip.dayOutfits.length > 0 && <Text style={styles.section}>Jour par jour</Text>}
         {trip.dayOutfits.map((d, index) => {
-          const pieces = d.itemIds.map((id) => byId.get(id)).filter((i): i is ClothingItem => !!i);
           const w = days[index];
           return (
-            <View key={d.date} style={styles.dayCard}>
-              <View style={styles.dayCardHeader}>
-                <Text style={styles.dayCardTitle}>{formatShort(d.date)}</Text>
+            <View key={d.date} style={styles.day}>
+              <View style={styles.dayInfo}>
+                <Text style={styles.dayName}>{formatShort(d.date)}</Text>
                 {w && (
-                  <View style={styles.dayCardWeather}>
-                    <MaterialCommunityIcons name={weatherIcon(w)} size={18} color={Palette.accent} />
-                    <Text style={styles.sub}>{Math.round(w.tMin)}° / {Math.round(w.tMax)}°</Text>
+                  <View style={styles.dots}>
+                    <MaterialCommunityIcons name={weatherIcon(w)} size={20} color={Palette.textSecondary} />
+                    <Text style={styles.dayTemps}>{Math.round(w.tMin)}° à {Math.round(w.tMax)}°</Text>
                   </View>
                 )}
               </View>
-              <View style={styles.pieces}>
-                {pieces.map((p) => (
-                  <Image key={p.id} source={{ uri: p.uri }} style={styles.pieceImg} />
-                ))}
-              </View>
+              <OutfitBoard items={d.itemIds.flatMap((id) => byId.get(id) ?? [])} compact style={styles.board} />
             </View>
           );
         })}
 
         <View style={styles.actions}>
-          <Pressable style={styles.btn} onPress={onRegenerate}>
-            <MaterialCommunityIcons name="autorenew" size={18} color={Palette.onAccent} />
-            <Text style={styles.btnText}>Autre sélection</Text>
-          </Pressable>
-          <Pressable style={[styles.btn, styles.btnGhost]} onPress={confirmDelete}>
-            <MaterialCommunityIcons name="trash-can-outline" size={18} color={Palette.danger} />
-            <Text style={[styles.btnText, { color: Palette.danger }]}>Supprimer</Text>
-          </Pressable>
+          <Button label="Changer la sélection" icon="autorenew" kind="soft" onPress={regenerate} />
+          <Button label="Supprimer cette valise" icon="trash-can-outline" kind="danger" onPress={confirmDelete} />
         </View>
       </ScrollView>
-    </AuroraScreen>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Palette.background },
-  body: { padding: 20, gap: 12, paddingBottom: 140 }, // marge basse : barre d'onglets flottante
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: Palette.text },
-  sub: { color: Palette.textSecondary, textTransform: 'capitalize' },
-  weatherCard: { backgroundColor: Palette.accentSoft, borderRadius: 20, padding: 16, gap: 4, borderWidth: 1, borderColor: Palette.border },
-  range: { fontSize: 32, fontWeight: '700', color: Palette.text },
-  rainText: { color: Palette.textSecondary },
-  dayStrip: { gap: 8, paddingTop: 10 },
-  dayChip: { alignItems: 'center', gap: 2, backgroundColor: Palette.surfaceRaised, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, minWidth: 58 },
-  dayChipDate: { fontSize: 11, color: Palette.textSecondary },
-  dayChipTemp: { fontWeight: '700', color: Palette.text },
-  dayChipMin: { fontSize: 12, color: Palette.textSecondary },
-  banner: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', backgroundColor: Palette.accentSoft, borderRadius: 14, padding: 12 },
-  bannerText: { flex: 1, color: Palette.warning, fontSize: 13 },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8 },
-  sectionTitle: { fontSize: 20, fontWeight: '600', marginTop: 8, color: Palette.text },
-  barTrack: { height: 6, borderRadius: 3, backgroundColor: Palette.surfaceRaised, overflow: 'hidden' },
-  barFill: { height: 6, backgroundColor: Palette.accent },
-  group: { gap: 8, marginTop: 4 },
-  groupTitle: { fontSize: 15, fontWeight: '700', color: Palette.textSecondary },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Palette.surface, borderColor: Palette.border, borderWidth: 1, borderRadius: 16, padding: 8 },
-  rowPacked: { opacity: 0.55 },
-  img: { width: 60, height: 60, borderRadius: 12, backgroundColor: Palette.surfaceRaised },
-  rowInfo: { flex: 1, gap: 4 },
-  rowName: { fontSize: 16, fontWeight: '600', color: Palette.text },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: Palette.hairline },
-  dirty: { color: Palette.warning, fontSize: 12, marginLeft: 4 },
-  dayCard: { backgroundColor: Palette.surface, borderColor: Palette.border, borderWidth: 1, borderRadius: 16, padding: 12, gap: 8 },
-  dayCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dayCardTitle: { fontWeight: '700', textTransform: 'capitalize', color: Palette.text },
-  dayCardWeather: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pieces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pieceImg: { width: 56, height: 56, borderRadius: 12, backgroundColor: Palette.surfaceRaised },
-  actions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 12 },
-  btn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    backgroundColor: Palette.accent, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16,
+  body: { paddingHorizontal: 20, gap: 12, paddingBottom: TabBarSpace },
+  weather: { padding: 16, gap: 12, borderRadius: Radius.card, backgroundColor: Palette.surface },
+  range: { color: Palette.text, fontSize: 16, lineHeight: 22, fontWeight: '600' },
+  dayStrip: { gap: 18 },
+  dayWeather: { alignItems: 'center', gap: 4 },
+  dayMax: { ...Type.number, fontSize: 17 },
+  small: { color: Palette.textSecondary, fontSize: 14, lineHeight: 19 },
+  note: {
+    backgroundColor: Palette.warningSoft, color: Palette.warning, fontSize: 15, lineHeight: 21,
+    borderRadius: Radius.tile, padding: 14, overflow: 'hidden',
   },
-  btnGhost: { backgroundColor: Palette.surfaceRaised },
-  btnText: { color: Palette.onAccent, fontWeight: '600' },
+  section: { ...Type.section, marginTop: 14 },
+  empty: { color: Palette.textSecondary, fontSize: 16, lineHeight: 22 },
+
+  groupTitle: { color: Palette.textSecondary, fontSize: 15, fontWeight: '600', marginTop: 6, marginBottom: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 6 },
+  pressed: { opacity: 0.6 },
+  photo: { width: 64, height: 64, padding: 6, borderRadius: 16, backgroundColor: Palette.studio },
+  image: { flex: 1 },
+  packed: { opacity: 0.45 },
+  rowInfo: { flex: 1, gap: 5 },
+  rowName: { fontSize: 17, fontWeight: '600', color: Palette.text },
+  rowNamePacked: { color: Palette.textSecondary, textDecorationLine: 'line-through' },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: Palette.hairline },
+  dirty: { color: Palette.warning, fontSize: 14, fontWeight: '600' },
+
+  day: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  dayInfo: { flex: 1, gap: 4 },
+  dayName: { color: Palette.text, fontSize: 16, fontWeight: '700' },
+  dayTemps: { color: Palette.text, fontSize: 15 },
+  board: { width: 172, height: 150 },
+  actions: { marginTop: 16, gap: 4 },
 });

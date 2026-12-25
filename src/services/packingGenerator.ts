@@ -222,7 +222,7 @@ export function generatePacking({ wardrobe, days, occasions, variation = 0.6 }: 
     notes.push(`Hauts : seulement ${tops.length} dans ton dressing (idéal : ${wantTops}).`);
   }
   const rainDays = needs.filter((n) => n.rain).length;
-  if (rainDays > 0) {
+  if (rainDays > 0 && umbrellas.length === 0) {
     notes.push(`Pluie prévue ${rainDays} jour${rainDays > 1 ? 's' : ''} : pense à un parapluie ou une veste imperméable.`);
   }
   if (occasions.length > 0 && items.some((i) => !occasionIds.has(i.id))) {

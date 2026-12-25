@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-} from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import AuroraScreen from '@/components/AuroraScreen';
+import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
+import { Header } from '@/components/Header';
+import Screen from '@/components/Screen';
 import { STYLE_OPTIONS } from '@/constants/clothing';
-import { Palette } from '@/constants/theme';
+import { Palette, Radius } from '@/constants/theme';
 import { addDaysISO, todayISO } from '@/services/tripDates';
 import { searchPlaces } from '@/services/tripWeather';
 import type { Style } from '@/types';
@@ -70,6 +72,7 @@ export default function TripForm({ busy, error, wardrobeSize, onSubmit, onCancel
     setPlace(p);
     setQuery(p.name);
     setResults([]);
+    Keyboard.dismiss(); // sinon le clavier cache les dates et le bouton
   };
 
   const toggleOccasion = (s: Style) =>
@@ -79,36 +82,37 @@ export default function TripForm({ busy, error, wardrobeSize, onSubmit, onCancel
   const canSubmit = !!place && !!start && !!end && !busy && !tooSmall;
 
   return (
-    <AuroraScreen>
+    <Screen>
+      <Header title="Nouvelle valise" onClose={onCancel} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Pressable onPress={onCancel} hitSlop={12}>
-            <MaterialCommunityIcons name="arrow-left" size={26} color={Palette.text} />
-          </Pressable>
-          <Text style={styles.title}>Nouvelle valise</Text>
-        </View>
-
         <Text style={styles.label}>Destination</Text>
         <View style={styles.search}>
-          <MaterialCommunityIcons name="map-marker-outline" size={20} color={Palette.textSecondary} />
+          <MaterialCommunityIcons name="map-marker-outline" size={22} color={Palette.textSecondary} />
           <TextInput
             style={styles.input}
-            placeholder="Ville (ex. Lisbonne)"
+            placeholder="Lisbonne, Annecy, Montréal…"
             placeholderTextColor={Palette.textSecondary}
             value={query}
             onChangeText={(t) => { setQuery(t); setPlace(null); }}
             autoCorrect={false}
             clearButtonMode="while-editing"
           />
-          {searching && <ActivityIndicator size="small" />}
+          {searching && <ActivityIndicator size="small" color={Palette.accent} />}
           {place && <MaterialCommunityIcons name="check-circle" size={20} color={Palette.success} />}
         </View>
         {results.map((r) => (
-          <Pressable key={`${r.latitude},${r.longitude}`} style={styles.result} onPress={() => choose(r)}>
+          <Pressable key={`${r.latitude},${r.longitude}`} style={styles.result} onPress={() => choose(r)} accessibilityRole="button">
             <Text style={styles.resultName}>{r.name}</Text>
             <Text style={styles.resultSub}>{[r.region, r.country].filter(Boolean).join(', ')}</Text>
           </Pressable>
         ))}
+
+        <Text style={styles.label}>Occasions</Text>
+        <View style={styles.chips}>
+          {STYLE_OPTIONS.map((o) => (
+            <Chip key={o.key} label={o.label} active={occasions.includes(o.key)} onPress={() => toggleOccasion(o.key)} />
+          ))}
+        </View>
 
         <Text style={styles.label}>Dates</Text>
         <RangeCalendar
@@ -119,59 +123,35 @@ export default function TripForm({ busy, error, wardrobeSize, onSubmit, onCancel
           maxDate={addDaysISO(today, MAX_OFFSET)}
           maxDays={MAX_DAYS}
         />
-
-        <Text style={styles.label}>Occasions</Text>
-        <View style={styles.chips}>
-          {STYLE_OPTIONS.map((o) => {
-            const active = occasions.includes(o.key);
-            return (
-              <Pressable key={o.key} onPress={() => toggleOccasion(o.key)} style={[styles.chip, active && styles.chipActive]}>
-                <Text style={active ? styles.chipTextActive : styles.chipText}>{o.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {tooSmall && (
-          <Text style={styles.warn}>Ajoute au moins 3 vêtements dans l’onglet Dressing pour composer une valise.</Text>
-        )}
-        {error && <Text style={styles.warn}>{error}</Text>}
       </ScrollView>
 
-      <View style={styles.footer}>
-        <Pressable
-          style={[styles.primary, !canSubmit && styles.primaryDisabled]}
+      {/* À côté du bouton : on voit tout de suite pourquoi il est grisé */}
+      <SafeAreaView edges={['bottom']} style={styles.footer}>
+        {tooSmall && <Text style={styles.warn}>Il faut au moins 3 vêtements dans ton dressing pour composer une valise.</Text>}
+        {error && <Text style={styles.warn}>{error}</Text>}
+        <Button
+          label={busy ? 'Préparation…' : 'Préparer ma valise'}
+          busy={busy}
           disabled={!canSubmit}
-          onPress={() => place && start && end && onSubmit({ place, startDate: start, endDate: end, occasions })}
-        >
-          {busy ? <ActivityIndicator color={Palette.onAccent} /> : <Text style={styles.primaryText}>Préparer ma valise</Text>}
-        </Pressable>
-      </View>
-    </AuroraScreen>
+          onPress={() => { if (place && start && end) onSubmit({ place, startDate: start, endDate: end, occasions }); }}
+        />
+      </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: 20, gap: 10, paddingBottom: 24 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  title: { fontSize: 24, fontWeight: '800', color: Palette.text },
+  body: { paddingHorizontal: 20, gap: 10, paddingBottom: 24 },
   label: { fontSize: 16, fontWeight: '700', marginTop: 12, color: Palette.text },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: Palette.surfaceRaised, borderColor: Palette.border, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16,
+    borderRadius: Radius.tile, backgroundColor: Palette.surfaceRaised,
   },
-  input: { flex: 1, paddingVertical: 12, fontSize: 16, color: Palette.text },
-  result: { backgroundColor: Palette.surface, borderColor: Palette.border, borderWidth: 1, borderRadius: 14, padding: 12 },
+  input: { flex: 1, minHeight: 52, fontSize: 17, color: Palette.text },
+  result: { borderRadius: Radius.tile, padding: 14, backgroundColor: Palette.surface },
   resultName: { fontSize: 16, fontWeight: '600', color: Palette.text },
-  resultSub: { color: Palette.textSecondary, fontSize: 13, marginTop: 2 },
+  resultSub: { color: Palette.textSecondary, fontSize: 14, marginTop: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: Palette.surfaceRaised },
-  chipActive: { backgroundColor: Palette.accent },
-  chipText: { color: Palette.textSecondary },
-  chipTextActive: { color: Palette.onAccent },
-  warn: { color: Palette.warning, marginTop: 8 },
-  footer: { padding: 20 },
-  primary: { backgroundColor: Palette.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
-  primaryDisabled: { backgroundColor: Palette.surfaceSelected, opacity: 0.55 },
-  primaryText: { color: Palette.onAccent, fontSize: 16, fontWeight: '700' },
+  warn: { color: Palette.warning, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  footer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, gap: 10 },
 });

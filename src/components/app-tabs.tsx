@@ -1,14 +1,10 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
+
 import { Palette } from '@/constants/theme';
 
 export default function AppTabs() {
   return (
-    <NativeTabs
-      backgroundColor={Palette.background}
-      indicatorColor={Palette.surfaceSelected}
-      blurEffect="systemChromeMaterialDark"
-      iconColor={{ default: Palette.textSecondary, selected: Palette.white }}
-      labelStyle={{ selected: { color: Palette.white }, default: { color: Palette.textSecondary } }}>
+    <NativeTabs tintColor={Palette.accent}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Tenue</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'cloud.sun', selected: 'cloud.sun.fill' }} />
@@ -26,7 +22,7 @@ export default function AppTabs() {
 
       <NativeTabs.Trigger name="outfits">
         <NativeTabs.Trigger.Label>Mes tenues</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'star', selected: 'star.fill' }} />
+        <NativeTabs.Trigger.Icon sf={{ default: 'heart', selected: 'heart.fill' }} />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

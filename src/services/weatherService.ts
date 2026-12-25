@@ -8,7 +8,7 @@ const LOCATION_KEY = '@app/weather-location';
 export interface SavedLocation { name: string; latitude: number; longitude: number }
 
 export class WeatherError extends Error {
-  constructor(public code: 'PERMISSION_DENIED' | 'NETWORK' | 'CITY_NOT_FOUND', message: string) { super(message); }
+  constructor(public code: 'NO_POSITION' | 'NETWORK', message: string) { super(message); }
 }
 
 export async function loadSavedLocation(): Promise<SavedLocation | null> {
@@ -88,10 +88,10 @@ export async function getCurrentWeather(dayOffset = 0): Promise<Weather> {
   const saved = await loadSavedLocation();
   if (saved) return getWeatherAt(saved.latitude, saved.longitude, saved.name, dayOffset);
   const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== 'granted') throw new WeatherError('PERMISSION_DENIED', 'Choisis une ville ou autorise la localisation pour obtenir la météo.');
+  if (status !== 'granted') throw new WeatherError('NO_POSITION', 'Choisis une ville ou autorise la localisation pour obtenir la météo.');
   let coords: Location.LocationObjectCoords;
   try { ({ coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })); }
-  catch { throw new WeatherError('NETWORK', 'Position introuvable. Choisis une ville manuellement.'); }
+  catch { throw new WeatherError('NO_POSITION', 'Position introuvable : choisis ta ville.'); }
   let city: string | undefined;
   try { const [place] = await Location.reverseGeocodeAsync(coords); city = place?.city ?? place?.subregion ?? place?.region ?? undefined; } catch {}
   return getWeatherAt(coords.latitude, coords.longitude, city, dayOffset);

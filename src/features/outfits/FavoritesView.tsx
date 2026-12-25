@@ -1,16 +1,22 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Button } from '@/components/Button';
+import { OutfitBoard } from '@/components/OutfitBoard';
+import { Palette, TabBarSpace } from '@/constants/theme';
 import { useWardrobe } from '@/hooks/useWardrobe';
-import { Palette } from '@/constants/theme';
 import { loadFavorites, saveFavorites } from '@/storage/wardrobeStorage';
 import type { FavoriteOutfit } from '@/types';
 
+const GAP = 14;
+
+/** Les tenues gardées en favori, en grille de deux colonnes. */
 export default function FavoritesView() {
   const [favorites, setFavorites] = useState<FavoriteOutfit[]>([]);
   const { items, reload } = useWardrobe();
+  const cardWidth = (useWindowDimensions().width - 40 - GAP) / 2;
 
   // Recharge favoris et dressing à chaque retour sur l'onglet
   useFocusEffect(
@@ -33,70 +39,50 @@ export default function FavoritesView() {
     ]);
 
   return (
-    <View style={styles.safe}>
-      <FlatList
-        // Les plus récentes en premier
-        data={[...favorites].sort((a, b) => b.createdAt - a.createdAt)}
-        keyExtractor={(f) => f.id}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={<Text style={styles.title}>Mes tenues favorites ({favorites.length})</Text>}
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            Aucun favori pour l’instant. Appuie sur « Favori » dans l’onglet Tenue pour en enregistrer un.
-          </Text>
-        }
-        renderItem={({ item: fav }) => {
-          // Vêtements encore présents dans le dressing (certains ont pu être supprimés)
-          const pieces = fav.itemIds
-            .map((id) => items.find((i) => i.id === id))
-            .filter((i) => i !== undefined);
-          const hasDirty = pieces.some((p) => !p.clean);
-          const missing = fav.itemIds.length - pieces.length;
+    <FlatList
+      // Les plus récentes en premier
+      data={[...favorites].sort((a, b) => b.createdAt - a.createdAt)}
+      keyExtractor={(f) => f.id}
+      numColumns={2}
+      columnWrapperStyle={styles.row}
+      contentContainerStyle={styles.list}
+      ListEmptyComponent={
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>Glisse une tenue vers la droite, ou touche son cœur : elle t’attendra ici.</Text>
+          <Button label="Voir les tenues du jour" kind="soft" onPress={() => router.navigate('/')} />
+        </View>
+      }
+      renderItem={({ item: fav }) => {
+        // Vêtements encore présents dans le dressing (certains ont pu être supprimés)
+        const pieces = fav.itemIds.flatMap((id) => items.find((i) => i.id === id) ?? []);
+        const dirty = pieces.filter((p) => !p.clean).length;
+        const missing = fav.itemIds.length - pieces.length;
 
-          return (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <Text style={styles.date}>{new Date(fav.createdAt).toLocaleDateString('fr-FR')}</Text>
-                <Pressable onPress={() => confirmRemove(fav.id)} hitSlop={10}>
-                  <MaterialCommunityIcons name="trash-can-outline" size={22} color={Palette.danger} />
-                </Pressable>
-              </View>
-
-              <View style={styles.pieces}>
-                {pieces.map((p) => (
-                  <View key={p.id} style={styles.piece}>
-                    <Image source={{ uri: p.uri }} style={[styles.img, !p.clean && styles.imgDirty]} />
-                    <Text style={styles.pieceLabel} numberOfLines={1}>{p.type}</Text>
-                  </View>
-                ))}
-              </View>
-
-              {hasDirty && <Text style={styles.note}>Contient des vêtements sales.</Text>}
-              {missing > 0 && (
-                <Text style={styles.note}>
-                  {missing} vêtement{missing > 1 ? 's' : ''} supprimé{missing > 1 ? 's' : ''} du dressing.
-                </Text>
-              )}
+        return (
+          <View style={{ width: cardWidth }}>
+            <OutfitBoard items={pieces} compact style={styles.board} />
+            <View style={styles.foot}>
+              <Text style={styles.caption}>
+                {dirty > 0 ? `${dirty} pièce${dirty > 1 ? 's' : ''} à laver` : 'Prête à porter'}
+                {missing > 0 ? `, ${missing} supprimée${missing > 1 ? 's' : ''}` : ''}
+              </Text>
+              <Pressable onPress={() => confirmRemove(fav.id)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Retirer des favoris">
+                <MaterialCommunityIcons name="heart" size={22} color={Palette.accent} />
+              </Pressable>
             </View>
-          );
-        }}
-      />
-    </View>
+          </View>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  list: { padding: 20, gap: 12, paddingBottom: 140 }, // marge basse : barre d'onglets flottante
-  title: { fontSize: 22, fontWeight: '700', marginBottom: 8, color: Palette.text },
-  empty: { color: Palette.textSecondary, marginTop: 24 },
-  card: { backgroundColor: Palette.surface, borderColor: Palette.border, borderWidth: 1, borderRadius: 18, padding: 12, gap: 8 },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  date: { color: Palette.textSecondary },
-  pieces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  piece: { width: 72 },
-  img: { width: 72, height: 72, borderRadius: 12, backgroundColor: Palette.surfaceRaised },
-  imgDirty: { opacity: 0.4 },
-  pieceLabel: { fontSize: 12, textTransform: 'capitalize', marginTop: 2, color: Palette.text },
-  note: { color: Palette.warning, fontSize: 13 },
+  list: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: TabBarSpace },
+  row: { gap: GAP, marginBottom: 18 },
+  board: { aspectRatio: 0.88 },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, paddingRight: 4 },
+  caption: { flex: 1, color: Palette.textSecondary, fontSize: 14, lineHeight: 19 },
+  empty: { gap: 18, paddingTop: 8 },
+  emptyText: { color: Palette.textSecondary, fontSize: 16, lineHeight: 23 },
 });

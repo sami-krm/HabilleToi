@@ -1,8 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import AuroraScreen from '@/components/AuroraScreen';
-import { Palette } from '@/constants/theme';
+import { Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+
+import { Header } from '@/components/Header';
+import { ListRow } from '@/components/ListRow';
+import Screen from '@/components/Screen';
+import { Palette, Radius } from '@/constants/theme';
 import { searchCities, type SavedLocation } from '@/services/weatherService';
 
 export default function CityPickerModal({ visible, onClose, onSelect }: {
@@ -24,22 +27,30 @@ export default function CityPickerModal({ visible, onClose, onSelect }: {
     const timer = setTimeout(() => setQuery(''), 0);
     return () => clearTimeout(timer);
   }, [visible]);
-  return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-    <AuroraScreen><View style={styles.body}>
-      <View style={styles.header}><Text style={styles.title}>Choisir une ville</Text><Pressable onPress={onClose}><MaterialCommunityIcons name="close" size={26} color={Palette.text} /></Pressable></View>
-      <TextInput value={query} onChangeText={setQuery} placeholder="Paris, Lyon…" placeholderTextColor={Palette.textSecondary} style={styles.input} autoFocus />
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <Pressable style={styles.row} onPress={() => onSelect(null)}><MaterialCommunityIcons name="crosshairs-gps" size={20} color={Palette.accent} /><Text style={styles.result}>Utiliser ma position</Text></Pressable>
-        {cities.map((city) => <Pressable key={`${city.latitude}-${city.longitude}`} style={styles.row} onPress={() => onSelect(city)}><MaterialCommunityIcons name="map-marker-outline" size={20} color={Palette.accent} /><Text style={styles.result}>{city.name}</Text></Pressable>)}
-      </ScrollView>
-    </View></AuroraScreen>
-  </Modal>;
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <Screen>
+        <Header title="Ta ville" onClose={onClose} />
+        <View style={styles.search}>
+          <MaterialCommunityIcons name="magnify" size={22} color={Palette.textSecondary} />
+          <TextInput value={query} onChangeText={setQuery} placeholder="Paris, Lyon, Bruxelles…" placeholderTextColor={Palette.textSecondary} style={styles.input} autoFocus autoCorrect={false} />
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+          <ListRow icon="crosshairs-gps" title="Utiliser ma position" onPress={() => onSelect(null)} />
+          {cities.map((city) => (
+            <ListRow key={`${city.latitude}-${city.longitude}`} icon="map-marker-outline" title={city.name} onPress={() => onSelect(city)} />
+          ))}
+        </ScrollView>
+      </Screen>
+    </Modal>
+  );
 }
+
 const styles = StyleSheet.create({
-  body: { flex: 1, padding: 22, paddingTop: 56, gap: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { color: Palette.text, fontWeight: '800', fontSize: 24 },
-  input: { backgroundColor: Palette.surfaceRaised, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, color: Palette.text },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: Palette.border },
-  result: { color: Palette.text, fontWeight: '600', flex: 1 },
+  search: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, paddingHorizontal: 16,
+    borderRadius: Radius.tile, backgroundColor: Palette.surfaceRaised,
+  },
+  input: { flex: 1, minHeight: 52, fontSize: 17, color: Palette.text },
+  list: { paddingHorizontal: 20, paddingVertical: 8 },
 });

@@ -8,7 +8,7 @@ import {
 } from 'expo-router/ui';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { MaxContentWidth, Palette, Spacing } from '@/constants/theme';
+import { Palette } from '@/constants/theme';
 
 export default function AppTabs() {
   return (
@@ -57,31 +57,31 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 0,
     width: '100%',
-    padding: Spacing.three,
+    padding: 16,
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
   },
   innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
-    borderRadius: Spacing.five,
+    paddingVertical: 8,
+    paddingHorizontal: 32,
+    borderRadius: 32,
     flexDirection: 'row',
     alignItems: 'center',
     flexGrow: 1,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
-    backgroundColor: 'rgba(28,28,30,0.92)',
+    gap: 8,
+    maxWidth: 800,
+    backgroundColor: Palette.surface,
   },
   pressed: {
     opacity: 0.7,
   },
   tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+    paddingVertical: 4,
+    paddingHorizontal: 16,
+    borderRadius: 16,
   },
-  tabButtonActive: { backgroundColor: Palette.white },
+  tabButtonActive: { backgroundColor: Palette.ink },
   tabText: { fontSize: 14, lineHeight: 20, fontWeight: '500', color: Palette.textSecondary },
-  tabTextActive: { color: Palette.black },
+  tabTextActive: { color: Palette.onInk },
 });

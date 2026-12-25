@@ -1,16 +1,20 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { type ComponentProps, type ReactNode, useEffect, useState } from 'react';
-import {
-  ActivityIndicator, Alert, Animated as RNAnimated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text,
-  TextInput, View,
-} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { type ComponentProps, type ReactNode, useState } from 'react';
+import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeInRight } from 'react-native-reanimated';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import AuroraScreen from '@/components/AuroraScreen';
+import { Button } from '@/components/Button';
+import { Card } from '@/components/Card';
+import { Chip } from '@/components/Chip';
+import { IconButton } from '@/components/Header';
 import { ListRow } from '@/components/ListRow';
+import { ProgressBar } from '@/components/ProgressBar';
+import Screen from '@/components/Screen';
 import { STYLE_OPTIONS } from '@/constants/clothing';
-import { Palette } from '@/constants/theme';
+import { BrandGradient, Palette, Radius, Type } from '@/constants/theme';
 import AuthScreen, { type AuthMode } from '@/features/auth/AuthScreen';
 import ShopImport from '@/features/import/ShopImport';
 import { useCloudSession } from '@/hooks/useCloudSession';
@@ -36,7 +40,7 @@ const QUESTIONS = [
   'name', 'goals', 'gender', 'style', 'cold', 'occupation', 'age', 'country', 'channels', 'shops',
 ] as const;
 type Question = (typeof QUESTIONS)[number];
-type Step = 'welcome' | Question | 'building' | 'summary' | 'auth' | 'import';
+type Step = 'welcome' | Question | 'summary' | 'auth' | 'import';
 
 const STYLE_ICONS: Record<Style, IconName> = {
   casual: 'tshirt-crew-outline', sport: 'run', formel: 'tie', soiree: 'glass-cocktail',
@@ -48,8 +52,12 @@ const COLD_OPTIONS: Option<ColdLevel>[] = [
   { key: 'chaud', label: 'J’ai souvent chaud', icon: 'fire' },
 ];
 
-// Pastilles de couleur des cartes de réponse, attribuées dans l'ordre
-const TINTS = ['#7C5CFF', '#3B82F6', '#1FBF8F', '#F59E0B', '#EC4899', '#A8735A'];
+/** Ce que chaque réponse change dans les tenues proposées. */
+const COLD_EFFECTS: Record<ColdLevel, string> = {
+  frileux: 'Tu as souvent froid : tes tenues seront plus chaudes.',
+  normal: 'Ça dépend des jours : tes tenues suivent la météo.',
+  chaud: 'Tu as souvent chaud : tes tenues seront plus légères.',
+};
 
 const AUTO_NEXT_MS = 260; // délai avant de passer à la question suivante après un choix unique
 
@@ -59,42 +67,25 @@ const toggle = <T extends string>(list: T[] | undefined, value: T): T[] => {
 };
 
 // ---------- Cartes de réponse ----------
-function ChoiceCard({ option, index, selected, multi, onPress }: {
-  option: Option; index: number; selected: boolean; multi?: boolean; onPress: () => void;
+function ChoiceCard({ option, selected, multi, onPress }: {
+  option: Option; selected: boolean; multi?: boolean; onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, selected && styles.cardOn, pressed && styles.pressed]}>
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, selected && styles.cardOn, pressed && styles.pressed]}
+      accessibilityRole={multi ? 'checkbox' : 'radio'}
+      accessibilityState={{ checked: selected }}
+    >
       {option.icon && (
-        <View style={[styles.cardBadge, { backgroundColor: TINTS[index % TINTS.length] }]}>
-          <MaterialCommunityIcons name={option.icon as IconName} size={22} color={Palette.white} />
-        </View>
+        <MaterialCommunityIcons name={option.icon as IconName} size={26} color={selected ? Palette.accent : Palette.textSecondary} />
       )}
       <Text style={styles.cardLabel}>{option.label}</Text>
       <MaterialCommunityIcons
         name={selected ? (multi ? 'checkbox-marked-circle' : 'radiobox-marked') : (multi ? 'checkbox-blank-circle-outline' : 'radiobox-blank')}
         size={24}
-        color={selected ? Palette.accent : Palette.surfaceSelected}
+        color={selected ? Palette.accent : Palette.hairline}
       />
-    </Pressable>
-  );
-}
-
-function Feature({ icon, title, text }: { icon: IconName; title: string; text: string }) {
-  return (
-    <View style={styles.feature}>
-      <View style={styles.featureIcon}><MaterialCommunityIcons name={icon} size={22} color={Palette.white} /></View>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.featureTitle}>{title}</Text>
-        <Text style={styles.featureText}>{text}</Text>
-      </View>
-    </View>
-  );
-}
-
-function PrimaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
-  return (
-    <Pressable style={[styles.primary, disabled && styles.primaryOff]} disabled={disabled} onPress={onPress}>
-      <Text style={styles.primaryText}>{label}</Text>
     </Pressable>
   );
 }
@@ -109,23 +100,8 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   const qIndex = QUESTIONS.indexOf(step as Question);
   const isQuestion = qIndex >= 0;
 
-  // Barre de progression animée
-  const [progress] = useState(() => new RNAnimated.Value(0));
-  useEffect(() => {
-    if (!isQuestion) return;
-    RNAnimated.timing(progress, { toValue: (qIndex + 1) / QUESTIONS.length, duration: 300, useNativeDriver: false }).start();
-  }, [qIndex, isQuestion, progress]);
-  const barWidth = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
-
-  // Écran « on prépare ton profil » : courte pause avant le résumé
-  useEffect(() => {
-    if (step !== 'building') return;
-    const timer = setTimeout(() => setStep('summary'), 2400);
-    return () => clearTimeout(timer);
-  }, [step]);
-
   const goTo = (next: Step) => setStep(next);
-  const next = () => goTo(isQuestion && qIndex < QUESTIONS.length - 1 ? QUESTIONS[qIndex + 1] : 'building');
+  const next = () => goTo(isQuestion && qIndex < QUESTIONS.length - 1 ? QUESTIONS[qIndex + 1] : 'summary');
   // Le compte est déjà créé : la première question ne revient pas en arrière
   const back = () => { if (qIndex > 0) goTo(QUESTIONS[qIndex - 1]); };
 
@@ -176,78 +152,59 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   // ---------- Écrans hors questions ----------
   if (step === 'welcome') {
     return (
-      <AuroraScreen variant="hero">
-        <View style={styles.welcome}>
-          <Animated.View entering={FadeInDown.duration(500)} style={styles.welcomeHero}>
-            <View style={styles.welcomeLogo}>
-              <MaterialCommunityIcons name="hanger" size={44} color={Palette.white} />
+      <SafeAreaProvider style={styles.welcome}>
+        <StatusBar style="light" />
+        <SafeAreaView style={styles.welcomeSafe}>
+          <Image source={require('@/assets/images/logo-horizontal.png')} style={styles.welcomeLogo} resizeMode="contain" accessibilityLabel="HabilleToi" />
+
+          {/* Ce que l'app fait, en une image : la météo, et la tenue qui va avec */}
+          <Animated.View entering={FadeInDown.duration(500)} style={styles.sample}>
+            <View style={styles.sampleWeather}>
+              <MaterialCommunityIcons name="weather-partly-cloudy" size={20} color={Palette.black} />
+              <Text style={styles.sampleWeatherText}>8° ce matin</Text>
             </View>
-            <Text style={styles.welcomeTitle}>Ta tenue idéale,{'\n'}chaque matin</Text>
-            <Text style={styles.welcomeText}>La météo du jour + ton dressing = la bonne tenue, en un coup d’œil.</Text>
+            <Image
+              source={require('@/assets/images/welcome-outfit.png')}
+              style={styles.sampleOutfit}
+              resizeMode="contain"
+              accessibilityLabel="Exemple de tenue : veste, pull, jean, baskets et bonnet"
+            />
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(200).duration(500)} style={styles.features}>
-            <Feature icon="weather-partly-cloudy" title="Adaptée à la météo" text="Ni trop chaud, ni trop froid." />
-            <Feature icon="tshirt-crew" title="Avec tes vrais vêtements" text="Prends-les en photo ou importe tes achats." />
-            <Feature icon="bag-suitcase" title="Ta valise en 1 minute" text="Selon la météo de ta destination." />
+          <Animated.View entering={FadeInDown.delay(150).duration(500)} style={styles.welcomeTexts}>
+            <Text style={styles.welcomeTitle} accessibilityRole="header">Ta tenue idéale, chaque matin</Text>
+            <Text style={styles.welcomeText}>L’app regarde la météo et choisit dans tes vrais vêtements.</Text>
           </Animated.View>
 
-          <Animated.View entering={FadeIn.delay(450).duration(400)} style={styles.welcomeFooter}>
-            <PrimaryButton label="Commencer" onPress={startAccount} />
-            <Pressable onPress={() => { setAuthMode('login'); goTo('auth'); }} hitSlop={8}>
-              <Text style={styles.footerLink}>J’ai déjà un compte · <Text style={styles.footerLinkStrong}>Se connecter</Text></Text>
-            </Pressable>
+          <Animated.View entering={FadeIn.delay(350).duration(400)} style={styles.welcomeActions}>
+            <Button label="Commencer" kind="sun" onPress={startAccount} />
+            <Button label="J’ai déjà un compte" kind="veil" onPress={() => { setAuthMode('login'); goTo('auth'); }} />
           </Animated.View>
-        </View>
-      </AuroraScreen>
-    );
-  }
-
-  if (step === 'building') {
-    const lines = ['Analyse de tes réponses', 'Réglage selon ta sensibilité au froid', 'Préparation de tes premières tenues'];
-    return (
-      <AuroraScreen variant="hero">
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={Palette.white} />
-          <Text style={styles.buildingTitle}>On prépare ton profil…</Text>
-          <View style={styles.buildingLines}>
-            {lines.map((line, i) => (
-              <Animated.View key={line} entering={FadeInDown.delay(400 + i * 600).duration(350)} style={styles.buildingLine}>
-                <MaterialCommunityIcons name="check-circle" size={20} color={Palette.success} />
-                <Text style={styles.buildingText}>{line}</Text>
-              </Animated.View>
-            ))}
-          </View>
-        </View>
-      </AuroraScreen>
+        </SafeAreaView>
+      </SafeAreaProvider>
     );
   }
 
   if (step === 'summary') {
-    const styleLabel = STYLE_OPTIONS.find((s) => s.key === (a.style ?? 'casual'))?.label ?? 'Casual';
-    const coldLabel = COLD_OPTIONS.find((c) => c.key === (a.cold ?? 'normal'))?.label ?? '';
+    const style = STYLE_OPTIONS.find((s) => s.key === (a.style ?? 'casual'));
+    const shopsCount = a.shops?.length ?? 0;
     return (
-      <AuroraScreen variant="hero">
-        <ScrollView contentContainerStyle={styles.summary}>
-          <Animated.View entering={FadeInDown.duration(450)} style={styles.summaryHero}>
-            <View style={styles.welcomeLogo}>
-              <MaterialCommunityIcons name="check-decagram" size={42} color={Palette.white} />
-            </View>
-            <Text style={styles.welcomeTitle}>Ton profil est prêt{a.name?.trim() ? `,\n${a.name.trim()}` : ''} !</Text>
-            <Text style={styles.welcomeText}>Voilà ce que l’app retient pour composer tes tenues.</Text>
-          </Animated.View>
-          <Animated.View entering={FadeInDown.delay(200).duration(450)} style={styles.listCard}>
-            <ListRow icon={STYLE_ICONS[a.style ?? 'casual']} tint={TINTS[0]} title="Style du quotidien" subtitle={styleLabel} />
-            <ListRow icon="thermometer" tint={TINTS[5]} title="Ressenti" subtitle={coldLabel}
-              value={a.cold === 'frileux' ? '+ chaud' : a.cold === 'chaud' ? '+ léger' : 'standard'} />
-            <ListRow icon="target" tint={TINTS[2]} title="Objectifs" subtitle={a.goals?.length ? `${a.goals.length} choisi${a.goals.length > 1 ? 's' : ''}` : 'Aucun pour l’instant'} />
-            <ListRow icon="storefront" tint={TINTS[3]} title="Boutiques favorites" subtitle={a.shops?.length ? `${a.shops.length} boutique${a.shops.length > 1 ? 's' : ''}` : 'Aucune'} />
+      <Screen>
+        <ScrollView contentContainerStyle={styles.body}>
+          <Animated.View entering={FadeInDown.duration(400)} style={styles.question}>
+            <Text style={Type.title} accessibilityRole="header">{a.name?.trim() ? `C’est prêt, ${a.name.trim()} !` : 'C’est prêt !'}</Text>
+            <Text style={styles.subtitle}>Voilà ce que l’app retient pour composer tes tenues. Tu peux tout changer dans ton profil.</Text>
+            <Card style={styles.content}>
+              <ListRow icon={STYLE_ICONS[a.style ?? 'casual']} title="Style du quotidien" subtitle={style?.label} />
+              <ListRow icon="thermometer" title="Température" subtitle={COLD_EFFECTS[a.cold ?? 'normal']} />
+              <ListRow icon="storefront-outline" title="Boutiques" subtitle={shopsCount ? `${shopsCount} boutique${shopsCount > 1 ? 's' : ''} pour importer tes achats` : 'Aucune pour l’instant'} />
+            </Card>
           </Animated.View>
         </ScrollView>
         <View style={styles.footer}>
-          <PrimaryButton label="Continuer" onPress={() => ((a.shops?.length ?? 0) > 0 ? goTo('import') : finish())} />
+          <Button label={shopsCount ? 'Importer mes achats' : 'Découvrir l’app'} onPress={() => (shopsCount ? goTo('import') : finish())} />
         </View>
-      </AuroraScreen>
+      </Screen>
     );
   }
 
@@ -300,16 +257,16 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       subtitle = 'Plusieurs réponses possibles.';
       multi = true;
       canContinue = (a.goals?.length ?? 0) > 0;
-      content = GOAL_OPTIONS.map((o, i) => (
-        <ChoiceCard key={o.key} option={o} index={i} multi selected={a.goals?.includes(o.key) ?? false}
+      content = GOAL_OPTIONS.map((o) => (
+        <ChoiceCard key={o.key} option={o} multi selected={a.goals?.includes(o.key) ?? false}
           onPress={() => setA((p) => ({ ...p, goals: toggle(p.goals, o.key) }))} />
       ));
       break;
     case 'gender':
       title = 'Tu es…';
       subtitle = 'Pour adapter les suggestions à ta silhouette.';
-      content = GENDER_OPTIONS.map((o, i) => (
-        <ChoiceCard key={o.key} option={o} index={i} selected={a.gender === o.key} onPress={() => pick({ gender: o.key })} />
+      content = GENDER_OPTIONS.map((o) => (
+        <ChoiceCard key={o.key} option={o} selected={a.gender === o.key} onPress={() => pick({ gender: o.key })} />
       ));
       break;
     case 'style':
@@ -317,14 +274,13 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       subtitle = 'Tu pourras toujours changer d’occasion sur l’accueil.';
       content = (
         <View style={styles.tiles}>
-          {STYLE_OPTIONS.map((o, i) => {
+          {STYLE_OPTIONS.map((o) => {
             const selected = a.style === o.key;
             return (
               <Pressable key={o.key} onPress={() => pick({ style: o.key })}
-                style={({ pressed }) => [styles.tile, selected && styles.cardOn, pressed && styles.pressed]}>
-                <View style={[styles.tileBadge, { backgroundColor: TINTS[i] }]}>
-                  <MaterialCommunityIcons name={STYLE_ICONS[o.key]} size={30} color={Palette.white} />
-                </View>
+                style={({ pressed }) => [styles.tile, selected && styles.cardOn, pressed && styles.pressed]}
+                accessibilityRole="radio" accessibilityState={{ checked: selected }}>
+                <MaterialCommunityIcons name={STYLE_ICONS[o.key]} size={44} color={selected ? Palette.accent : Palette.textSecondary} />
                 <Text style={styles.tileLabel}>{o.label}</Text>
               </Pressable>
             );
@@ -335,26 +291,22 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     case 'cold':
       title = 'Plutôt frileux ou toujours en t-shirt ?';
       subtitle = 'On ajuste la chaleur des tenues proposées.';
-      content = COLD_OPTIONS.map((o, i) => (
-        <ChoiceCard key={o.key} option={o} index={i + 1} selected={a.cold === o.key} onPress={() => pick({ cold: o.key })} />
+      content = COLD_OPTIONS.map((o) => (
+        <ChoiceCard key={o.key} option={o} selected={a.cold === o.key} onPress={() => pick({ cold: o.key })} />
       ));
       break;
     case 'occupation':
       title = 'Quelle est ta situation ?';
       subtitle = 'Un look de bureau ou de cours ne se compose pas pareil.';
-      content = OCCUPATION_OPTIONS.map((o, i) => (
-        <ChoiceCard key={o.key} option={o} index={i} selected={a.occupation === o.key} onPress={() => pick({ occupation: o.key })} />
+      content = OCCUPATION_OPTIONS.map((o) => (
+        <ChoiceCard key={o.key} option={o} selected={a.occupation === o.key} onPress={() => pick({ occupation: o.key })} />
       ));
       break;
     case 'age':
       title = 'Quel âge as-tu ?';
       content = (
         <View style={styles.chips}>
-          {AGE_OPTIONS.map((o) => (
-            <Pressable key={o.key} onPress={() => pick({ ageRange: o.key })} style={[styles.chip, a.ageRange === o.key && styles.chipOn]}>
-              <Text style={[styles.chipText, a.ageRange === o.key && styles.chipTextOn]}>{o.label}</Text>
-            </Pressable>
-          ))}
+          {AGE_OPTIONS.map((o) => <Chip key={o.key} label={o.label} active={a.ageRange === o.key} onPress={() => pick({ ageRange: o.key })} />)}
         </View>
       );
       break;
@@ -363,11 +315,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       subtitle = 'Les boutiques et le climat varient selon les pays.';
       content = (
         <View style={styles.chips}>
-          {COUNTRIES.map((c) => (
-            <Pressable key={c} onPress={() => pick({ country: c })} style={[styles.chip, a.country === c && styles.chipOn]}>
-              <Text style={[styles.chipText, a.country === c && styles.chipTextOn]}>{c}</Text>
-            </Pressable>
-          ))}
+          {COUNTRIES.map((c) => <Chip key={c} label={c} active={a.country === c} onPress={() => pick({ country: c })} />)}
         </View>
       );
       break;
@@ -376,8 +324,8 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
       subtitle = 'Plusieurs réponses possibles.';
       multi = true;
       canContinue = (a.channels?.length ?? 0) > 0;
-      content = CHANNEL_OPTIONS.map((o, i) => (
-        <ChoiceCard key={o.key} option={o} index={i} multi selected={a.channels?.includes(o.key) ?? false}
+      content = CHANNEL_OPTIONS.map((o) => (
+        <ChoiceCard key={o.key} option={o} multi selected={a.channels?.includes(o.key) ?? false}
           onPress={() => setA((p) => ({ ...p, channels: toggle(p.channels, o.key) }))} />
       ));
       break;
@@ -391,6 +339,7 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
             const selected = a.shops?.includes(shop.id) ?? false;
             return (
               <Pressable key={shop.id} style={[styles.shop, selected && styles.cardOn]}
+                accessibilityRole="checkbox" accessibilityLabel={shop.name} accessibilityState={{ checked: selected }}
                 onPress={() => setA((p) => ({ ...p, shops: toggle(p.shops, shop.id) }))}>
                 <ShopLogo shop={shop} size={48} />
                 <Text style={styles.shopName} numberOfLines={1}>{shop.name}</Text>
@@ -411,24 +360,19 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   const showContinue = step === 'name' || multi;
 
   return (
-    <AuroraScreen>
+    <Screen>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <Pressable style={[styles.iconBtn, qIndex === 0 && styles.hidden]} onPress={back} disabled={qIndex === 0} hitSlop={8} accessibilityLabel="Retour">
-            <MaterialCommunityIcons name="arrow-left" size={22} color={Palette.white} />
-          </Pressable>
-          <View style={styles.barTrack}>
-            <RNAnimated.View style={[styles.barFill, { width: barWidth }]} />
-          </View>
-          <Pressable onPress={next} hitSlop={12}>
+          {qIndex > 0 && <IconButton icon="arrow-left" label="Retour" onPress={back} />}
+          <View style={styles.flex}><ProgressBar value={qIndex} total={QUESTIONS.length} label={`Question ${qIndex + 1} sur ${QUESTIONS.length}`} /></View>
+          <Pressable onPress={next} hitSlop={12} accessibilityRole="button">
             <Text style={styles.skip}>Passer</Text>
           </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Animated.View key={step} entering={FadeInRight.duration(280)} style={styles.question}>
-            <Text style={styles.stepCount}>Question {qIndex + 1} sur {QUESTIONS.length}</Text>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={Type.title} accessibilityRole="header">{title}</Text>
             {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
             <View style={styles.content}>{content}</View>
           </Animated.View>
@@ -436,100 +380,71 @@ export default function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
 
         {showContinue && (
           <View style={styles.footer}>
-            <PrimaryButton label="Continuer" disabled={!canContinue} onPress={next} />
+            <Button label="Continuer" disabled={!canContinue} onPress={next} />
           </View>
         )}
       </KeyboardAvoidingView>
-    </AuroraScreen>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hidden: { opacity: 0 },
   flex: { flex: 1 },
   pressed: { opacity: 0.75 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 18 },
 
-  // Accueil
-  welcome: { flex: 1, paddingHorizontal: 20, paddingBottom: 24, justifyContent: 'space-between' },
-  welcomeHero: { alignItems: 'center', gap: 14, paddingTop: 48 },
-  welcomeLogo: {
-    width: 88, height: 88, borderRadius: 44, backgroundColor: Palette.overlay,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 4,
-  },
-  welcomeTitle: { color: Palette.white, fontSize: 36, lineHeight: 42, fontWeight: '700', letterSpacing: -0.8, textAlign: 'center' },
-  welcomeText: { color: 'rgba(255,255,255,0.82)', fontSize: 17, lineHeight: 24, textAlign: 'center', maxWidth: 320 },
-  features: { backgroundColor: Palette.surface, borderRadius: 28, padding: 18, gap: 18 },
-  feature: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  featureIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center' },
-  featureTitle: { color: Palette.text, fontSize: 16, fontWeight: '700' },
-  featureText: { color: Palette.textSecondary, fontSize: 14, marginTop: 2 },
-  welcomeFooter: { gap: 18, alignItems: 'center' },
-  footerLink: { color: Palette.textSecondary, fontSize: 15 },
-  footerLinkStrong: { color: Palette.white, fontWeight: '700' },
-
-  // Préparation et résumé
-  buildingTitle: { color: Palette.white, fontSize: 24, fontWeight: '700' },
-  buildingLines: { gap: 12, marginTop: 8 },
-  buildingLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  buildingText: { color: Palette.text, fontSize: 16 },
-  summary: { paddingHorizontal: 20, paddingTop: 32, paddingBottom: 24, gap: 28 },
-  summaryHero: { alignItems: 'center', gap: 12 },
-  listCard: { backgroundColor: Palette.surface, borderRadius: 28, paddingHorizontal: 18, paddingVertical: 8 },
+  // Bienvenue, sur le violet du logo : même suite que l'écran de lancement
+  welcome: { flex: 1, backgroundColor: Palette.accentFill, experimental_backgroundImage: BrandGradient },
+  welcomeSafe: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, gap: 24 },
+  welcomeLogo: { width: 168, height: 30, alignSelf: 'center' },
+  sample: { flex: 1, borderRadius: Radius.card, backgroundColor: Palette.studio, padding: 16 },
+  sampleWeather: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sampleWeatherText: { ...Type.number, fontSize: 17, color: Palette.black },
+  sampleOutfit: { flex: 1, width: '100%' },
+  welcomeTexts: { gap: 8 },
+  welcomeTitle: { ...Type.title, color: Palette.white, textAlign: 'center' },
+  welcomeText: { color: Palette.white, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  welcomeActions: { gap: 10 },
 
   // Questions
-  header: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 8 },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center' },
-  barTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
-  barFill: { height: 6, borderRadius: 3, backgroundColor: Palette.white },
-  skip: { color: Palette.white, fontWeight: '600', opacity: 0.85 },
-  body: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, paddingHorizontal: 20, paddingTop: 8 },
+  skip: { color: Palette.accent, fontSize: 16, fontWeight: '600' },
+  body: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 24 },
   question: { gap: 8 },
-  stepCount: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.6 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: '700', color: Palette.text, letterSpacing: -0.5 },
-  subtitle: { fontSize: 16, color: 'rgba(255,255,255,0.75)' },
-  content: { marginTop: 20, gap: 10 },
+  subtitle: { fontSize: 17, lineHeight: 24, color: Palette.textSecondary },
+  content: { marginTop: 16, gap: 10 },
 
   card: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    backgroundColor: Palette.surface, borderRadius: 22, padding: 14, borderWidth: 2, borderColor: 'transparent',
+    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64,
+    backgroundColor: Palette.surface, borderRadius: Radius.tile, paddingHorizontal: 16, paddingVertical: 12,
+    borderWidth: 2, borderColor: 'transparent',
   },
-  cardOn: { borderColor: Palette.accent, backgroundColor: '#221C3D' },
-  cardBadge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  cardOn: { borderColor: Palette.accent, backgroundColor: Palette.accentSoft },
   cardLabel: { flex: 1, fontSize: 17, fontWeight: '600', color: Palette.text },
 
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: {
-    width: '47.5%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', gap: 14,
-    backgroundColor: Palette.surface, borderRadius: 24, borderWidth: 2, borderColor: 'transparent',
+    width: '47%', flexGrow: 1, height: 140, alignItems: 'center', justifyContent: 'center', gap: 12,
+    backgroundColor: Palette.surface, borderRadius: Radius.card, borderWidth: 2, borderColor: 'transparent',
   },
-  tileBadge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
-  tileLabel: { color: Palette.text, fontSize: 18, fontWeight: '700' },
+  tileLabel: { ...Type.section },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  chip: { paddingHorizontal: 18, paddingVertical: 13, borderRadius: 999, backgroundColor: Palette.surface },
-  chipOn: { backgroundColor: Palette.white },
-  chipText: { fontSize: 16, color: Palette.text, fontWeight: '500' },
-  chipTextOn: { color: Palette.black, fontWeight: '700' },
 
   nameInput: {
-    backgroundColor: Palette.surface, borderRadius: 22, paddingHorizontal: 20, height: 64,
+    backgroundColor: Palette.surfaceRaised, borderRadius: Radius.tile, paddingHorizontal: 18, height: 64,
     color: Palette.text, fontSize: 22, fontWeight: '600',
   },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   shop: {
-    width: '31%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 16,
-    borderRadius: 20, backgroundColor: Palette.surface, borderWidth: 2, borderColor: 'transparent',
+    width: '30%', flexGrow: 1, alignItems: 'center', gap: 8, paddingVertical: 14,
+    borderRadius: Radius.tile, backgroundColor: Palette.surface, borderWidth: 2, borderColor: 'transparent',
   },
-  shopName: { fontSize: 13, fontWeight: '600', maxWidth: '90%', color: Palette.text },
+  shopName: { fontSize: 14, fontWeight: '600', maxWidth: '90%', color: Palette.text },
   shopCheck: {
-    position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10,
-    backgroundColor: Palette.accent, alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', top: 6, right: 6, width: 22, height: 22, borderRadius: 11,
+    backgroundColor: Palette.accentFill, alignItems: 'center', justifyContent: 'center',
   },
 
   footer: { paddingHorizontal: 20, paddingBottom: 24, paddingTop: 8 },
-  primary: { backgroundColor: Palette.white, borderRadius: 999, paddingVertical: 17, alignItems: 'center', alignSelf: 'stretch' },
-  primaryOff: { opacity: 0.35 },
-  primaryText: { color: Palette.black, fontSize: 16, fontWeight: '700' },
 });

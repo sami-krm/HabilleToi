@@ -1,13 +1,15 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
-import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import AuroraScreen from '@/components/AuroraScreen';
-import { Palette } from '@/constants/theme';
+import { AnimatedSegmented } from '@/components/AnimatedSegmented';
+import { Button } from '@/components/Button';
+import { IconButton } from '@/components/Header';
+import Screen from '@/components/Screen';
+import { Palette, Radius, Type } from '@/constants/theme';
 import {
   createCloudAccount, isCloudSyncConfigured, requestPasswordReset, restoreCloudBackup, saveCloudBackup,
   setPasswordFromRecovery, signInCloudAccount,
@@ -29,6 +31,10 @@ interface Props {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
+const MODES: { key: AuthMode; label: string }[] = [
+  { key: 'signup', label: 'Inscription' },
+  { key: 'login', label: 'Connexion' },
+];
 
 /** Inscription ou connexion par e-mail (compte Supabase), avec possibilité de continuer sans compte. */
 export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onBack, recoveryUrl }: Props) {
@@ -107,48 +113,32 @@ export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onB
   };
 
   return (
-    <AuroraScreen variant="hero">
+    <Screen>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          {onBack ? (
-            <Pressable style={styles.iconBtn} onPress={onBack} hitSlop={8} accessibilityLabel="Retour">
-              <MaterialCommunityIcons name="arrow-left" size={22} color={Palette.white} />
-            </Pressable>
-          ) : <View style={styles.iconSpacer} />}
-          <Pressable onPress={onSkip} hitSlop={10}>
-            <Text style={styles.skip}>Plus tard</Text>
+          {onBack ? <IconButton icon="arrow-left" label="Retour" onPress={onBack} /> : <View />}
+          <Pressable onPress={onSkip} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.link}>Plus tard</Text>
           </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Animated.View key={mode} entering={FadeIn.duration(250)} style={styles.hero}>
-            <View style={styles.logo}>
-              <MaterialCommunityIcons name={mode === 'signup' ? 'account-plus' : mode === 'reset' ? 'lock-reset' : 'login'} size={34} color={Palette.white} />
-            </View>
-            <Text style={styles.title}>{mode === 'signup' ? 'Crée ton compte' : mode === 'reset' ? 'Mot de passe oublié' : 'Bon retour !'}</Text>
+          <Animated.View key={mode} entering={FadeIn.duration(250)} style={styles.intro}>
+            <Text style={styles.title} accessibilityRole="header">{mode === 'signup' ? 'Crée ton compte' : mode === 'reset' ? 'Mot de passe oublié' : 'Content de te revoir'}</Text>
             <Text style={styles.subtitle}>
               {mode === 'signup'
-                ? 'Ton dressing, tes favoris et tes préférences sauvegardés et retrouvés sur tous tes téléphones.'
+                ? 'Ton dressing, tes favoris et tes réglages te suivent d’un téléphone à l’autre.'
                 : mode === 'reset'
                   ? tokens ? 'Choisis ton nouveau mot de passe.' : 'Indique ton adresse : on t’envoie un lien pour choisir un nouveau mot de passe.'
-                  : 'Connecte-toi pour retrouver ton dressing sauvegardé.'}
+                  : 'Connecte-toi pour retrouver ton dressing.'}
             </Text>
           </Animated.View>
 
-          {/* Bascule inscription / connexion */}
-          {mode !== 'reset' && <View style={styles.switcher}>
-            {(['signup', 'login'] as const).map((m) => (
-              <Pressable key={m} style={[styles.switchItem, mode === m && styles.switchItemOn]} onPress={() => switchMode(m)}>
-                <Text style={[styles.switchText, mode === m && styles.switchTextOn]}>
-                  {m === 'signup' ? 'Inscription' : 'Connexion'}
-                </Text>
-              </Pressable>
-            ))}
-          </View>}
+          {mode !== 'reset' && <AnimatedSegmented options={MODES} value={mode} onChange={switchMode} />}
 
           <View style={styles.form}>
             {!tokens && <View style={styles.field}>
-              <MaterialCommunityIcons name="email-outline" size={20} color={Palette.textSecondary} />
+              <MaterialCommunityIcons name="email-outline" size={22} color={Palette.textSecondary} />
               <TextInput
                 style={styles.input}
                 value={email}
@@ -161,10 +151,10 @@ export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onB
                 textContentType="emailAddress"
                 autoCorrect={false}
               />
-              {emailOk && <MaterialCommunityIcons name="check-circle" size={18} color={Palette.success} />}
+              {emailOk && <MaterialCommunityIcons name="check-circle" size={20} color={Palette.success} />}
             </View>}
             {(mode !== 'reset' || tokens) && <View style={styles.field}>
-              <MaterialCommunityIcons name="lock-outline" size={20} color={Palette.textSecondary} />
+              <MaterialCommunityIcons name="lock-outline" size={22} color={Palette.textSecondary} />
               <TextInput
                 style={styles.input}
                 value={password}
@@ -177,14 +167,14 @@ export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onB
                 textContentType={mode === 'login' ? 'password' : 'newPassword'}
                 onSubmitEditing={() => canSubmit && submit()}
               />
-              <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={10}
+              <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={10} accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}>
-                <MaterialCommunityIcons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={Palette.textSecondary} />
+                <MaterialCommunityIcons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={Palette.textSecondary} />
               </Pressable>
             </View>}
             {mode === 'login' && (
-              <Pressable style={styles.forgot} onPress={() => switchMode('reset')} hitSlop={8}>
-                <Text style={styles.forgotText}>Mot de passe oublié ?</Text>
+              <Pressable style={styles.forgot} onPress={() => switchMode('reset')} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.link}>Mot de passe oublié ?</Text>
               </Pressable>
             )}
             {(mode === 'signup' || tokens) && (
@@ -202,59 +192,39 @@ export default function AuthScreen({ initialMode = 'signup', onDone, onSkip, onB
           </View>
         </ScrollView>
 
-        <View style={styles.footer}>
-          <Pressable style={[styles.primary, !canSubmit && styles.primaryOff]} disabled={!canSubmit} onPress={submit}>
-            {busy
-              ? <ActivityIndicator color={Palette.black} />
-              : <Text style={styles.primaryText}>
-                {mode === 'signup' ? 'Créer mon compte' : mode === 'login' ? 'Se connecter' : tokens ? 'Changer le mot de passe' : linkSent ? 'Renvoyer le lien' : 'Envoyer le lien'}
-              </Text>}
-          </Pressable>
-          <Pressable onPress={() => switchMode(mode === 'signup' ? 'login' : mode === 'reset' ? 'login' : 'signup')} hitSlop={8}>
-            <Text style={styles.footerLink}>
-              {mode === 'signup' ? 'Déjà un compte ? ' : mode === 'reset' ? 'Tu t’en souviens ? ' : 'Pas encore de compte ? '}
-              <Text style={styles.footerLinkStrong}>{mode === 'signup' || mode === 'reset' ? 'Se connecter' : 'S’inscrire'}</Text>
-            </Text>
-          </Pressable>
-        </View>
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
+          <Button
+            label={mode === 'signup' ? 'Créer mon compte' : mode === 'login' ? 'Se connecter' : tokens ? 'Changer le mot de passe' : linkSent ? 'Renvoyer le lien' : 'Envoyer le lien'}
+            onPress={submit}
+            busy={busy}
+            disabled={!canSubmit}
+          />
+          {mode === 'reset' && <Button label="Revenir à la connexion" kind="soft" onPress={() => switchMode('login')} />}
+        </SafeAreaView>
       </KeyboardAvoidingView>
-    </AuroraScreen>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8 },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center' },
-  iconSpacer: { width: 44, height: 44 },
-  skip: { color: Palette.white, fontWeight: '600', fontSize: 15, opacity: 0.85 },
-  body: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 24, gap: 28 },
-  hero: { alignItems: 'center', gap: 12 },
-  logo: { width: 76, height: 76, borderRadius: 38, backgroundColor: Palette.overlay, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-  title: { color: Palette.white, fontSize: 32, fontWeight: '700', letterSpacing: -0.6, textAlign: 'center' },
-  subtitle: { color: 'rgba(255,255,255,0.8)', fontSize: 16, lineHeight: 22, textAlign: 'center', maxWidth: 320 },
-  switcher: { flexDirection: 'row', backgroundColor: Palette.surface, borderRadius: 999, padding: 4 },
-  switchItem: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 999 },
-  switchItemOn: { backgroundColor: Palette.ink },
-  switchText: { color: Palette.textSecondary, fontWeight: '600', fontSize: 15 },
-  switchTextOn: { color: Palette.white },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 20, paddingTop: 10 },
+  link: { color: Palette.accent, fontWeight: '600', fontSize: 16 },
+  body: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, gap: 24 },
+  intro: { gap: 8 },
+  title: { ...Type.title },
+  subtitle: { color: Palette.textSecondary, fontSize: 17, lineHeight: 24 },
   form: { gap: 12 },
   field: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: Palette.surface, borderRadius: 18, paddingHorizontal: 16, height: 58,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: Palette.surfaceRaised, borderRadius: Radius.tile, paddingHorizontal: 16, height: 56,
   },
-  input: { flex: 1, color: Palette.text, fontSize: 16, height: '100%' },
-  forgot: { alignSelf: 'flex-end', marginRight: 6 },
-  forgotText: { color: Palette.white, fontSize: 14, fontWeight: '600' },
-  hint: { color: Palette.textSecondary, fontSize: 13, marginLeft: 6 },
+  input: { flex: 1, color: Palette.text, fontSize: 17, height: '100%' },
+  forgot: { alignSelf: 'flex-start', paddingVertical: 4 },
+  hint: { color: Palette.textSecondary, fontSize: 15 },
   hintWarn: { color: Palette.warning },
-  notice: { color: Palette.warning, fontSize: 14, textAlign: 'center' },
-  error: { color: Palette.white, backgroundColor: 'rgba(255,107,122,0.22)', borderRadius: 14, padding: 12, overflow: 'hidden' },
-  info: { color: Palette.white, backgroundColor: 'rgba(52,211,153,0.2)', borderRadius: 14, padding: 12, overflow: 'hidden' },
-  footer: { paddingHorizontal: 20, paddingBottom: 24, gap: 16, alignItems: 'center' },
-  primary: { alignSelf: 'stretch', backgroundColor: Palette.white, borderRadius: 999, paddingVertical: 17, alignItems: 'center' },
-  primaryOff: { opacity: 0.35 },
-  primaryText: { color: Palette.black, fontSize: 16, fontWeight: '700' },
-  footerLink: { color: Palette.textSecondary, fontSize: 15 },
-  footerLinkStrong: { color: Palette.white, fontWeight: '700' },
+  notice: { color: Palette.warning, fontSize: 15, lineHeight: 21 },
+  error: { color: Palette.danger, fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  info: { color: Palette.text, fontSize: 15, lineHeight: 21, backgroundColor: Palette.accentSoft, borderRadius: Radius.tile, padding: 14, overflow: 'hidden' },
+  footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 10 },
 });

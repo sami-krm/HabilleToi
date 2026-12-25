@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Glass, Palette } from '@/constants/theme';
+import { Palette, Radius } from '@/constants/theme';
 import { addDaysISO, diffDays, formatShort, parseISO, toISO } from '@/services/tripDates';
 
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -84,13 +84,13 @@ export default function RangeCalendar({ start, end, onChange, minDate, maxDate, 
         <View style={[styles.tile, !start && styles.tileActive]}>
           <Text style={styles.tileLabel}>Départ</Text>
           <Text style={[styles.tileValue, !start && styles.tilePlaceholder]}>
-            {start ? capitalize(formatShort(start)) : 'Choisir'}
+            {start ? formatShort(start) : 'Choisir'}
           </Text>
         </View>
         <View style={[styles.tile, !!start && !end && styles.tileActive]}>
           <Text style={styles.tileLabel}>Retour</Text>
           <Text style={[styles.tileValue, !end && styles.tilePlaceholder]}>
-            {end ? capitalize(formatShort(end)) : 'Choisir'}
+            {end ? formatShort(end) : 'Choisir'}
           </Text>
         </View>
       </View>
@@ -101,7 +101,7 @@ export default function RangeCalendar({ start, end, onChange, minDate, maxDate, 
           style={[styles.navBtn, !canGoPrev && styles.navBtnOff]}
           onPress={() => shiftMonth(-1)}
           disabled={!canGoPrev}
-          accessibilityLabel="Mois précédent"
+          accessibilityRole="button" accessibilityLabel="Mois précédent"
         >
           <MaterialCommunityIcons name="chevron-left" size={22} color={Palette.text} />
         </Pressable>
@@ -110,7 +110,7 @@ export default function RangeCalendar({ start, end, onChange, minDate, maxDate, 
           style={[styles.navBtn, !canGoNext && styles.navBtnOff]}
           onPress={() => shiftMonth(1)}
           disabled={!canGoNext}
-          accessibilityLabel="Mois suivant"
+          accessibilityRole="button" accessibilityLabel="Mois suivant"
         >
           <MaterialCommunityIcons name="chevron-right" size={22} color={Palette.text} />
         </Pressable>
@@ -142,7 +142,7 @@ export default function RangeCalendar({ start, end, onChange, minDate, maxDate, 
                 style={styles.cell}
                 disabled={disabled}
                 onPress={() => press(iso)}
-                accessibilityLabel={formatShort(iso)}
+                accessibilityRole="button" accessibilityLabel={formatShort(iso)}
                 accessibilityState={{ selected, disabled }}
               >
                 {hasBand && (
@@ -170,7 +170,7 @@ export default function RangeCalendar({ start, end, onChange, minDate, maxDate, 
 }
 
 const styles = StyleSheet.create({
-  card: { ...Glass, borderRadius: 24, padding: 12, gap: 8 },
+  card: { borderRadius: Radius.card, padding: 12, gap: 8, backgroundColor: Palette.surface },
 
   tiles: { flexDirection: 'row', gap: 10 },
   tile: {
@@ -178,28 +178,28 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.surfaceRaised, borderWidth: 1.5, borderColor: 'transparent',
   },
   tileActive: { borderColor: Palette.accent },
-  tileLabel: { fontSize: 12, fontWeight: '700', color: Palette.textSecondary },
-  tileValue: { fontSize: 15, fontWeight: '800', color: Palette.text },
+  tileLabel: { fontSize: 13, fontWeight: '600', color: Palette.textSecondary },
+  tileValue: { fontSize: 16, fontWeight: '700', color: Palette.text },
   tilePlaceholder: { color: Palette.textSecondary, fontWeight: '600' },
 
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
   navBtn: {
-    width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+    width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
     backgroundColor: Palette.surfaceRaised,
   },
   navBtnOff: { opacity: 0.3 },
-  monthTitle: { fontSize: 16, fontWeight: '800', color: Palette.text },
+  monthTitle: { fontSize: 16, fontWeight: '700', color: Palette.text },
 
   row: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: Palette.textSecondary, paddingVertical: 4 },
+  weekday: { flex: 1, textAlign: 'center', fontSize: 13, fontWeight: '600', color: Palette.textSecondary, paddingVertical: 4 },
   cell: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   band: { position: 'absolute', top: 2, bottom: 2, backgroundColor: Palette.accentSoft },
   day: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  daySelected: { backgroundColor: Palette.accent },
+  daySelected: { backgroundColor: Palette.accentFill },
   dayToday: { borderWidth: 1.5, borderColor: Palette.accent },
-  dayText: { fontSize: 15, fontWeight: '600', color: Palette.text },
-  dayTextSelected: { color: Palette.onAccent, fontWeight: '800' },
+  dayText: { fontSize: 16, fontWeight: '600', color: Palette.text },
+  dayTextSelected: { color: Palette.onAccent, fontWeight: '700' },
   dayTextOff: { color: Palette.textSecondary, opacity: 0.35 },
 
-  hint: { textAlign: 'center', color: Palette.textSecondary, fontSize: 13, marginTop: 4 },
+  hint: { textAlign: 'center', color: Palette.textSecondary, fontSize: 14, marginTop: 4 },
 });

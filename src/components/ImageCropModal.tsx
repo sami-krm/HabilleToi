@@ -8,7 +8,8 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import { useSharedValue } from 'react-native-reanimated';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { Palette, Type } from '@/constants/theme';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 type Grip = 'move' | 'tl' | 'tr' | 'bl' | 'br';
@@ -51,8 +52,8 @@ interface Props {
   /** Photo à rogner ; null : fenêtre fermée. */
   uri: string | null;
   onCancel: () => void;
-  /** Photo rognée (JPEG), avec ses dimensions et son contenu en base64 pour la reconnaissance. */
-  onDone: (result: { uri: string; base64: string; width: number; height: number }) => void;
+  /** Photo rognée, avec ses dimensions et son contenu en base64 pour la reconnaissance. */
+  onDone: (result: { uri: string; base64: string; mime: string; width: number; height: number }) => void;
   /** Texte du bouton de gauche (par défaut « Annuler »). */
   cancelLabel?: string;
 }
@@ -121,8 +122,10 @@ function Cropper({ uri, onCancel, onDone, cancelLabel = 'Annuler' }: Omit<Props,
         height: Math.min(size.height - originY, Math.round(crop.h * size.height)),
       });
       const image = await context.renderAsync();
-      const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.9, base64: true });
-      onDone({ uri: result.uri, base64: result.base64 ?? '', width: result.width, height: result.height });
+      // Un vêtement détouré (PNG) garde son fond transparent
+      const png = uri.toLowerCase().split('?')[0].endsWith('.png');
+      const result = await image.saveAsync({ format: png ? SaveFormat.PNG : SaveFormat.JPEG, compress: 0.9, base64: true });
+      onDone({ uri: result.uri, base64: result.base64 ?? '', mime: png ? 'image/png' : 'image/jpeg', width: result.width, height: result.height });
     } catch (e) {
       Alert.alert('Rognage impossible', e instanceof Error ? e.message : 'Réessaie dans un instant.');
     } finally {
@@ -139,13 +142,21 @@ function Cropper({ uri, onCancel, onDone, cancelLabel = 'Annuler' }: Omit<Props,
     <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe}>
-        <Text style={styles.title}>Rogner la photo</Text>
-        <Text style={styles.hint}>Tire les coins ou déplace le cadre.</Text>
+        <View style={styles.header}>
+          <View style={styles.headerTexts}>
+            <Text style={Type.heading} accessibilityRole="header">Rogner la photo</Text>
+            <Text style={styles.hint}>Tire les coins ou le cadre.</Text>
+          </View>
+          {/* Toujours là, même invisible : son arrivée déplacerait la photo sous le doigt */}
+          <Pressable onPress={() => setCrop(FULL)} disabled={crop === FULL} style={crop === FULL && styles.hidden} hitSlop={12} accessibilityRole="button">
+            <Text style={styles.link}>Remettre à zéro</Text>
+          </Pressable>
+        </View>
         <GestureDetector gesture={pan}>
         <View style={styles.area} onLayout={onLayout}>
           {/* pointerEvents none partout : les positions du toucher restent mesurées dans la zone */}
           {bounds && (
-            <View pointerEvents="none" style={{ position: 'absolute', left: bounds.x, top: bounds.y, width: bounds.w, height: bounds.h }}>
+            <View pointerEvents="none" style={[styles.photo, { left: bounds.x, top: bounds.y, width: bounds.w, height: bounds.h }]}>
               <Image source={{ uri }} style={StyleSheet.absoluteFill} />
             </View>
           )}
@@ -157,10 +168,10 @@ function Cropper({ uri, onCancel, onDone, cancelLabel = 'Annuler' }: Omit<Props,
               <View pointerEvents="none" style={[styles.shade, { left: bounds.x, top: rect.y, width: rect.x - bounds.x, height: rect.h }]} />
               <View pointerEvents="none" style={[styles.shade, { left: rect.x + rect.w, top: rect.y, width: bounds.x + bounds.w - rect.x - rect.w, height: rect.h }]} />
               <View pointerEvents="none" style={[styles.frame, { left: rect.x, top: rect.y, width: rect.w, height: rect.h }]}>
-                <View style={[styles.corner, { left: -3, top: -3 }]} />
-                <View style={[styles.corner, { right: -3, top: -3 }]} />
-                <View style={[styles.corner, { left: -3, bottom: -3 }]} />
-                <View style={[styles.corner, { right: -3, bottom: -3 }]} />
+                <View style={[styles.corner, { left: -4, top: -4, borderLeftWidth: 4, borderTopWidth: 4 }]} />
+                <View style={[styles.corner, { right: -4, top: -4, borderRightWidth: 4, borderTopWidth: 4 }]} />
+                <View style={[styles.corner, { left: -4, bottom: -4, borderLeftWidth: 4, borderBottomWidth: 4 }]} />
+                <View style={[styles.corner, { right: -4, bottom: -4, borderRightWidth: 4, borderBottomWidth: 4 }]} />
               </View>
             </>
           )}
@@ -168,15 +179,8 @@ function Cropper({ uri, onCancel, onDone, cancelLabel = 'Annuler' }: Omit<Props,
         </View>
         </GestureDetector>
         <View style={styles.actions}>
-          <Pressable style={[styles.btn, styles.btnGhost]} onPress={onCancel} accessibilityRole="button">
-            <Text style={styles.btnGhostText}>{cancelLabel}</Text>
-          </Pressable>
-          <Pressable style={[styles.btn, styles.btnGhost]} onPress={() => setCrop(FULL)} accessibilityRole="button">
-            <Text style={styles.btnGhostText}>Tout</Text>
-          </Pressable>
-          <Pressable style={[styles.btn, styles.btnPrimary]} onPress={confirm} disabled={saving || !size} accessibilityRole="button">
-            {saving ? <ActivityIndicator color={Palette.onAccent} /> : <Text style={styles.btnPrimaryText}>Rogner</Text>}
-          </Pressable>
+          <Button label={cancelLabel} kind="soft" style={styles.action} onPress={onCancel} />
+          <Button label="Rogner" style={styles.action} onPress={confirm} busy={saving} disabled={!size} />
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
@@ -186,16 +190,16 @@ function Cropper({ uri, onCancel, onDone, cancelLabel = 'Annuler' }: Omit<Props,
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Palette.background },
-  title: { color: Palette.text, fontSize: 20, fontWeight: '700', textAlign: 'center', marginTop: 12 },
-  hint: { color: Palette.textSecondary, textAlign: 'center', marginTop: 4, marginBottom: 12 },
-  area: { flex: 1, marginHorizontal: 16 },
-  shade: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.6)' },
-  frame: { position: 'absolute', borderWidth: 1.5, borderColor: Palette.white },
-  corner: { position: 'absolute', width: 20, height: 20, borderColor: Palette.white, borderWidth: 3, borderRadius: 2 },
-  actions: { flexDirection: 'row', gap: 10, padding: 16 },
-  btn: { flex: 1, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  btnGhost: { backgroundColor: Palette.surfaceRaised },
-  btnGhostText: { color: Palette.text, fontWeight: '600' },
-  btnPrimary: { backgroundColor: Palette.accent },
-  btnPrimaryText: { color: Palette.onAccent, fontWeight: '700' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 16 },
+  headerTexts: { flex: 1, gap: 2 },
+  hint: { color: Palette.textSecondary, fontSize: 15, lineHeight: 20 },
+  link: { color: Palette.accent, fontSize: 16, fontWeight: '600' },
+  hidden: { opacity: 0 },
+  area: { flex: 1, marginHorizontal: 20 },
+  photo: { position: 'absolute', backgroundColor: Palette.studio },
+  shade: { position: 'absolute', backgroundColor: 'rgba(14,10,36,0.65)' },
+  frame: { position: 'absolute', borderWidth: 1.5, borderColor: Palette.sunFill },
+  corner: { position: 'absolute', width: 26, height: 26, borderColor: Palette.sunFill },
+  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingVertical: 14 },
+  action: { flex: 1 },
 });

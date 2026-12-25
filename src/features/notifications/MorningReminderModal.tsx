@@ -1,13 +1,12 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import type { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator, Alert, Linking, Modal, Platform, Pressable, StyleSheet, Switch, Text, View,
-} from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import AuroraScreen from '@/components/AuroraScreen';
-import { Glass, Palette } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { Header } from '@/components/Header';
+import Screen from '@/components/Screen';
+import { Palette, Radius, Type } from '@/constants/theme';
 import {
   cancelMorningReminders, ensureNotificationPermission, ReminderError, scheduleMorningReminders, sendTestReminder,
 } from '@/services/morningReminder';
@@ -43,14 +42,13 @@ export default function MorningReminderModal({ visible, onClose }: Props) {
     return d;
   }, [draft.hour, draft.minute]);
 
-  const onTimeChange = (event: DateTimePickerEvent, date?: Date) => {
-    if (event.type === 'dismissed' || !date) return;
+  const onTimeChange = (_event: unknown, date: Date) => {
     setDraft((d) => ({ ...d, hour: date.getHours(), minute: date.getMinutes() }));
   };
 
   // Android : le sélecteur s'ouvre dans une fenêtre système
   const openAndroidPicker = () =>
-    DateTimePickerAndroid.open({ value: timeValue, mode: 'time', is24Hour: true, onChange: onTimeChange });
+    DateTimePickerAndroid.open({ value: timeValue, mode: 'time', is24Hour: true, onValueChange: onTimeChange });
 
   const run = async (task: () => Promise<void>) => {
     setBusy(true);
@@ -89,7 +87,7 @@ export default function MorningReminderModal({ visible, onClose }: Props) {
       }
       await saveReminderSettings(draft);
       const count = await scheduleMorningReminders(draft);
-      setStatus(`C'est réglé : rappel à ${formatTime(draft.hour, draft.minute)}, ${count} matin${count > 1 ? 's' : ''} programmé${count > 1 ? 's' : ''}.`);
+      setStatus(`C’est réglé : rappel à ${formatTime(draft.hour, draft.minute)}, ${count} matin${count > 1 ? 's' : ''} programmé${count > 1 ? 's' : ''}.`);
     });
 
   const test = () =>
@@ -99,31 +97,21 @@ export default function MorningReminderModal({ visible, onClose }: Props) {
         return;
       }
       await sendTestReminder();
-      setStatus("Notification d'essai envoyée : elle arrive dans 5 secondes. Pour la voir comme le matin, quitte l'app.");
+      setStatus('Elle arrive dans 5 secondes. Pour la voir comme le matin, quitte l’app.');
     });
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <AuroraScreen>
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <Screen>
+        <Header title="Rappel du matin" subtitle="La météo du jour et ta tenue, à l’heure où tu t’habilles" onClose={onClose} />
         <View style={styles.body}>
-          <View style={styles.header}>
-            <Pressable onPress={onClose} hitSlop={12}>
-              <MaterialCommunityIcons name="close" size={26} color={Palette.text} />
-            </Pressable>
-            <Text style={styles.title}>Rappel du matin</Text>
-          </View>
-
-          <Text style={styles.sub}>
-            Chaque matin, une notification te donne la météo du jour et te dit que ta tenue est prête.
-            Les prévisions sont remises à jour à chaque ouverture de l’app : ouvre-la au moins une fois tous les 14 jours.
-          </Text>
-
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Recevoir le rappel</Text>
             <Switch
+              accessibilityLabel="Recevoir le rappel"
               value={draft.enabled}
               onValueChange={(enabled) => setDraft((d) => ({ ...d, enabled }))}
-              trackColor={{ false: Palette.hairline, true: Palette.accent }}
+              trackColor={{ true: Palette.accentFill }}
             />
           </View>
 
@@ -135,63 +123,47 @@ export default function MorningReminderModal({ visible, onClose }: Props) {
                 mode="time"
                 display="spinner"
                 locale="fr-FR"
-                themeVariant="light"
-                textColor={Palette.text}
-                onChange={onTimeChange}
+                onValueChange={onTimeChange}
                 style={styles.picker}
               />
             ) : (
               <Pressable onPress={openAndroidPicker} style={styles.androidTime}>
                 <Text style={styles.time}>{formatTime(draft.hour, draft.minute)}</Text>
-                <Text style={styles.timeHint}>Touche pour changer l’heure</Text>
+                <Text style={styles.text}>Touche pour changer l’heure</Text>
               </Pressable>
             )}
           </View>
 
+          <Text style={styles.text}>
+            Ouvre l’app au moins une fois tous les 14 jours : c’est là que les prévisions se mettent à jour.
+          </Text>
           {draft.enabled && (
-            <Pressable style={styles.testBtn} onPress={test} disabled={busy}>
-              <MaterialCommunityIcons name="bell-ring-outline" size={18} color={Palette.accent} />
-              <Text style={styles.testText}>Envoyer une notification d’essai</Text>
-            </Pressable>
+            <Button label="Envoyer un essai" icon="bell-ring-outline" kind="soft" onPress={test} disabled={busy} />
           )}
+        </View>
 
+        <SafeAreaView edges={['bottom']} style={styles.footer}>
           {status && <Text style={styles.status}>{status}</Text>}
-        </View>
-
-        <View style={styles.footer}>
-          <Pressable style={[styles.primary, busy && styles.primaryDisabled]} onPress={save} disabled={busy}>
-            {busy ? <ActivityIndicator color={Palette.onAccent} /> : <Text style={styles.primaryText}>Enregistrer</Text>}
-          </Pressable>
-        </View>
-      </AuroraScreen>
+          <Button label="Enregistrer" onPress={save} busy={busy} />
+        </SafeAreaView>
+      </Screen>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, padding: 20, gap: 16 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 24, fontWeight: '800', color: Palette.text },
-  sub: { color: Palette.textSecondary, fontSize: 15 },
+  body: { flex: 1, paddingHorizontal: 20, paddingTop: 4, gap: 14 },
+  text: { color: Palette.textSecondary, fontSize: 15, lineHeight: 21 },
   row: {
-    ...Glass, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderRadius: 16, padding: 16,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderRadius: Radius.card, padding: 18, backgroundColor: Palette.surface,
   },
-  rowLabel: { fontSize: 16, fontWeight: '600', color: Palette.text },
-  timeBox: { ...Glass, borderRadius: 24, paddingVertical: 4, overflow: 'hidden' },
+  rowLabel: { fontSize: 17, fontWeight: '600', color: Palette.text },
+  timeBox: { borderRadius: Radius.card, paddingVertical: 4, overflow: 'hidden', backgroundColor: Palette.surface },
   disabled: { opacity: 0.4 },
-  picker: { height: 200 },
+  picker: { height: 200, alignSelf: 'center' },
   androidTime: { alignItems: 'center', gap: 4, paddingVertical: 24 },
-  time: { fontSize: 44, fontWeight: '800', color: Palette.text },
-  timeHint: { color: Palette.textSecondary, fontSize: 13 },
-  testBtn: {
-    ...Glass, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    borderRadius: 14, paddingVertical: 14,
-  },
-  testText: { fontWeight: '600', color: Palette.text },
-  status: { color: Palette.textSecondary },
-  footer: { padding: 20 },
-  primary: { backgroundColor: Palette.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
-  primaryDisabled: { backgroundColor: Palette.surfaceSelected, opacity: 0.55 },
-  primaryText: { color: Palette.onAccent, fontSize: 16, fontWeight: '700' },
+  time: { ...Type.number, fontSize: 44 },
+  status: { color: Palette.text, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  footer: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, gap: 12 },
 });

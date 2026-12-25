@@ -4,7 +4,8 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { Palette } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { Palette, Radius, Type } from '@/constants/theme';
 
 const TUTORIAL_KEY = '@app/tutorial-seen';
 
@@ -17,15 +18,15 @@ export async function shouldShowTutorial(): Promise<boolean> {
 interface Step { route: Href; target: string; title: string; text: string }
 
 const STEPS: Step[] = [
-  { route: '/', target: 'home-weather', title: 'La météo du jour', text: 'Ta ville et la température. Touche « Ville » en haut pour en choisir une autre.' },
-  { route: '/', target: 'home-hours', title: 'Heure par heure', text: 'Fais défiler pour voir la température et le risque de pluie des prochaines heures.' },
-  { route: '/', target: 'home-actions', title: 'Raccourcis', text: 'Le styliste répond à tes questions, « Plus d’infos » détaille la pluie et le vent, et « Nouvelle série » propose d’autres tenues.' },
-  { route: '/', target: 'home-outfit', title: 'Ta tenue du jour', text: 'Choisis le jour et l’occasion. Glisse la tenue à droite pour la garder, à gauche pour passer, et touche « Je la porte » quand tu l’as choisie.' },
-  { route: '/wardrobe', target: 'wardrobe-actions', title: 'Remplis ton dressing', text: '« Photo » ou « Galerie » ajoute un vêtement : l’app reconnaît son type et ses couleurs. « Tenue » ajoute toutes les pièces d’une photo de toi, et « Importer » récupère tes achats en ligne.' },
-  { route: '/wardrobe', target: 'wardrobe-tabs', title: 'Range par catégorie', text: 'Filtre ton dressing par type de vêtement. Touche une pièce pour la modifier ou la marquer lavée.' },
-  { route: '/trip', target: 'trip-new', title: 'Ta valise en une minute', text: 'Indique ta destination et tes dates : l’app prépare une valise adaptée à la météo du séjour.' },
-  { route: '/outfits', target: 'outfits-tabs', title: 'Mes tenues', text: 'Retrouve les tenues gardées en favori et l’historique de celles que tu as portées.' },
-  { route: '/', target: 'home-profile', title: 'Ton profil', text: 'Rappel du matin, calendrier, compte et préférences. Tu peux revoir ce tuto depuis l’aide du profil.' },
+  { route: '/', target: 'home-weather', title: 'Le temps qu’il fait', text: 'La température et le conseil du jour. Touche-les pour voir la pluie, le vent et le ressenti. Ta ville se change tout en haut.' },
+  { route: '/', target: 'home-occasion', title: 'Où vas-tu ?', text: 'Casual, sport, formel ou soirée : le crochet se place sur ton choix et la tenue change.' },
+  { route: '/', target: 'home-outfit', title: 'Ta tenue du jour', text: 'Glisse à gauche pour en voir une autre, à droite pour la garder en favori. « Je la porte » la note dans ton historique.' },
+  { route: '/', target: 'home-hours', title: 'Heure par heure', text: 'La température et le risque de pluie des prochaines heures.' },
+  { route: '/wardrobe', target: 'wardrobe-add', title: 'Remplis ton dressing', text: 'Prends tes vêtements en photo : l’app reconnaît leur type et leurs couleurs. Tu peux aussi partir d’une photo de toi ou d’un achat en ligne.' },
+  { route: '/wardrobe', target: 'wardrobe-tabs', title: 'Retrouve une pièce', text: 'Trie par type, ou affiche ce qui est à laver. Un appui long sur un vêtement le passe de propre à sale.' },
+  { route: '/trip', target: 'trip-new', title: 'Prépare ta valise', text: 'Donne une destination et des dates : l’app choisit quoi emporter selon la météo sur place.' },
+  { route: '/outfits', target: 'outfits-tabs', title: 'Mes tenues', text: 'Tes favoris, et l’historique de ce que tu as porté.' },
+  { route: '/', target: 'home-profile', title: 'Ton profil', text: 'Rappel du matin, calendrier, compte et préférences. Ce tuto s’y trouve aussi, pour le revoir.' },
 ];
 
 // ---------- Petit état partagé : tuto en cours et éléments à éclairer ----------
@@ -69,6 +70,8 @@ function measure(id: string): Promise<Rect | null> {
 
 const PAD = 8;           // marge autour de l'élément éclairé
 const SETTLE_MS = 450;   // le temps que l'onglet s'affiche ou que l'écran défile
+const FRAME = 1000;      // bordure sombre autour du trou, plus large que l'écran
+const SCRIM = 'rgba(8,5,24,0.78)';
 
 /** Voile sombre, trou autour de l'élément de l'étape, bulle d'explication. À placer une fois, à la racine. */
 export function TourOverlay() {
@@ -110,25 +113,22 @@ export function TourOverlay() {
     <Modal visible transparent animationType="fade" onRequestClose={finish}>
       {hole ? (
         <>
-          <View style={[styles.scrim, { left: 0, top: 0, width: screenW, height: Math.max(0, hole.y) }]} />
-          <View style={[styles.scrim, { left: 0, top: hole.y + hole.h, width: screenW, bottom: 0 }]} />
-          <View style={[styles.scrim, { left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.h }]} />
-          <View style={[styles.scrim, { left: hole.x + hole.w, top: hole.y, right: 0, height: hole.h }]} />
+          <View style={[styles.frame, { left: hole.x - FRAME, top: hole.y - FRAME, width: hole.w + FRAME * 2, height: hole.h + FRAME * 2 }]} />
           <View pointerEvents="none" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.w, height: hole.h }]} />
         </>
-      ) : <View style={[styles.scrim, StyleSheet.absoluteFill]} />}
+      ) : <View style={styles.scrim} />}
 
       <Animated.View key={index} entering={FadeIn.duration(250)} style={[styles.bubble, bubbleStyle]}>
-        <Text style={styles.counter}>{index + 1} / {STEPS.length}</Text>
+        <Text style={styles.counter}>{index + 1} sur {STEPS.length}</Text>
         <Text style={styles.title}>{step.title}</Text>
         <Text style={styles.text}>{step.text}</Text>
         <View style={styles.row}>
-          <Pressable onPress={finish} hitSlop={10}>
-            <Text style={styles.skip}>{last ? '' : 'Passer'}</Text>
-          </Pressable>
-          <Pressable style={styles.next} onPress={() => (last ? finish() : setIndex(index + 1))}>
-            <Text style={styles.nextText}>{last ? 'C’est parti !' : 'Suivant'}</Text>
-          </Pressable>
+          {last ? <View /> : (
+            <Pressable onPress={finish} hitSlop={10} accessibilityRole="button">
+              <Text style={styles.skip}>Passer</Text>
+            </Pressable>
+          )}
+          <Button label={last ? 'C’est parti' : 'Suivant'} onPress={() => (last ? finish() : setIndex(index + 1))} />
         </View>
       </Animated.View>
     </Modal>
@@ -136,17 +136,17 @@ export function TourOverlay() {
 }
 
 const styles = StyleSheet.create({
-  scrim: { position: 'absolute', backgroundColor: 'rgba(8,5,24,0.78)' },
-  ring: { position: 'absolute', borderRadius: 24, borderWidth: 2, borderColor: Palette.accent },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: SCRIM },
+  // overflow hidden : iOS dessine alors la bordure lui-même, au lieu de fabriquer une image géante
+  frame: { position: 'absolute', borderWidth: FRAME, borderRadius: FRAME + Radius.card, borderColor: SCRIM, overflow: 'hidden' },
+  ring: { position: 'absolute', borderRadius: Radius.card, borderWidth: 3, borderColor: Palette.sunFill },
   bubble: {
-    position: 'absolute', left: 16, right: 16, padding: 20, gap: 8, borderRadius: 24,
-    backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.border,
+    position: 'absolute', left: 16, right: 16, padding: 20, gap: 6, borderRadius: Radius.card,
+    backgroundColor: Palette.background,
   },
-  counter: { color: Palette.accent, fontSize: 13, fontWeight: '700' },
-  title: { color: Palette.white, fontSize: 20, fontWeight: '700', letterSpacing: -0.3 },
-  text: { color: Palette.textSecondary, fontSize: 15, lineHeight: 21 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
-  skip: { color: Palette.textSecondary, fontSize: 15, fontWeight: '600' },
-  next: { backgroundColor: Palette.white, borderRadius: 999, paddingHorizontal: 22, paddingVertical: 12 },
-  nextText: { color: Palette.black, fontSize: 15, fontWeight: '700' },
+  counter: { color: Palette.textSecondary, fontSize: 14, fontWeight: '600' },
+  title: { ...Type.heading },
+  text: { color: Palette.text, fontSize: 16, lineHeight: 23 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  skip: { color: Palette.textSecondary, fontSize: 16, fontWeight: '600' },
 });

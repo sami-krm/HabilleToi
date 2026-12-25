@@ -1,24 +1,27 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo } from 'react';
-import { Alert, Image, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/Button';
+import { OutfitBoard } from '@/components/OutfitBoard';
+import { Palette, TabBarSpace, Type } from '@/constants/theme';
 import { useHistory } from '@/hooks/useHistory';
 import { useWardrobe } from '@/hooks/useWardrobe';
-import { dayKey, daysAgo, signatureOfIds } from '@/services/historyUtils';
+import { daysAgo, signatureOfIds } from '@/services/historyUtils';
 import type { WornOutfit } from '@/types';
-import { Palette } from '@/constants/theme';
 
 const REPEAT_WINDOW = 3; // une même tenue revenue en moins de 3 jours est signalée
 
 function dayTitle(t: number): string {
   const d = daysAgo(t);
-  if (d === 0) return "Aujourd'hui";
+  if (d === 0) return 'Aujourd’hui';
   if (d === 1) return 'Hier';
-  const s = new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const s = new Date(t).toLocaleDateString('fr-FR', { weekday: 'long' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Les tenues portées, la plus récente en haut. */
 export default function HistoryView() {
   const { items, reload: reloadItems } = useWardrobe();
   const { entries, reload, removeEntry, clearAll } = useHistory();
@@ -29,18 +32,6 @@ export default function HistoryView() {
       reload();
     }, [reloadItems, reload]),
   );
-
-  // Regroupe les tenues par jour, les plus récentes en premier
-  const sections = useMemo(() => {
-    const sorted = [...entries].sort((a, b) => b.wornAt - a.wornAt);
-    const byDay = new Map<string, { title: string; data: WornOutfit[] }>();
-    for (const e of sorted) {
-      const key = dayKey(e.wornAt);
-      if (!byDay.has(key)) byDay.set(key, { title: dayTitle(e.wornAt), data: [] });
-      byDay.get(key)!.data.push(e);
-    }
-    return [...byDay.values()];
-  }, [entries]);
 
   const lastWeekCount = entries.filter((e) => daysAgo(e.wornAt) <= 6).length;
 
@@ -57,111 +48,74 @@ export default function HistoryView() {
   };
 
   const confirmRemove = (id: string) =>
-    Alert.alert('Retirer cette tenue de l\'historique ?', undefined, [
+    Alert.alert('Retirer cette tenue de l’historique ?', undefined, [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Retirer', style: 'destructive', onPress: () => removeEntry(id) },
     ]);
 
   const confirmClear = () =>
-    Alert.alert('Effacer tout l\'historique ?', 'Cette action est définitive.', [
+    Alert.alert('Effacer tout l’historique ?', 'Cette action est définitive.', [
       { text: 'Annuler', style: 'cancel' },
       { text: 'Effacer', style: 'destructive', onPress: () => clearAll() },
     ]);
 
   return (
-    <View style={styles.safe}>
-      <SectionList
-        sections={sections}
-        keyExtractor={(e) => e.id}
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <Text style={styles.title}>Historique</Text>
-            <Text style={styles.sub}>
-              {lastWeekCount} tenue{lastWeekCount > 1 ? 's' : ''} portée{lastWeekCount > 1 ? 's' : ''} ces 7 derniers jours
-            </Text>
-          </View>
-        }
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            Aucune tenue enregistrée. Dans l’onglet Tenue, touche « Portée » après avoir choisi ta tenue : l’app évitera
-            ensuite de te reproposer les mêmes vêtements plusieurs jours de suite.
+    <FlatList
+      data={[...entries].sort((a, b) => b.wornAt - a.wornAt)}
+      keyExtractor={(e) => e.id}
+      contentContainerStyle={styles.list}
+      ListHeaderComponent={
+        entries.length > 0 ? (
+          <Text style={styles.text}>
+            {lastWeekCount} tenue{lastWeekCount > 1 ? 's' : ''} portée{lastWeekCount > 1 ? 's' : ''} ces 7 derniers jours
           </Text>
-        }
-        ListFooterComponent={
-          entries.length > 0 ? (
-            <Pressable style={styles.clearBtn} onPress={confirmClear}>
-              <Text style={styles.clearText}>Effacer l’historique</Text>
-            </Pressable>
-          ) : null
-        }
-        renderSectionHeader={({ section }) => <Text style={styles.sectionTitle}>{section.title}</Text>}
-        renderItem={({ item: e }) => (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.time}>
-                {new Date(e.wornAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-              {isRepeat(e) && (
-                <View style={styles.repeatBadge}>
-                  <MaterialCommunityIcons name="repeat" size={13} color={Palette.warning} />
-                  <Text style={styles.repeatText}>Répétée</Text>
-                </View>
-              )}
-              <View style={{ flex: 1 }} />
-              <Pressable onPress={() => confirmRemove(e.id)} hitSlop={10}>
-                <MaterialCommunityIcons name="trash-can-outline" size={22} color={Palette.danger} />
+        ) : null
+      }
+      ListEmptyComponent={
+        <View style={styles.empty}>
+          <Text style={styles.text}>
+            Quand tu touches « Je la porte », la tenue se range ici. L’app évite ensuite de te reproposer les mêmes
+            vêtements plusieurs jours de suite.
+          </Text>
+          <Button label="Choisir la tenue du jour" kind="soft" onPress={() => router.navigate('/')} />
+        </View>
+      }
+      ListFooterComponent={
+        entries.length > 0 ? <Button label="Effacer l’historique" kind="danger" onPress={confirmClear} style={styles.clear} /> : null
+      }
+      renderItem={({ item: e }) => {
+        const pieces = e.itemIds.flatMap((id) => items.find((i) => i.id === id) ?? []);
+        const missing = e.itemIds.length - pieces.length;
+        return (
+          <View style={styles.day}>
+            <View style={styles.info}>
+              <Text style={styles.dayName}>{dayTitle(e.wornAt)}</Text>
+              <Text style={styles.text}>{new Date(e.wornAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</Text>
+              {missing > 0 && <Text style={styles.text}>{missing} pièce{missing > 1 ? 's supprimées' : ' supprimée'} depuis</Text>}
+              {isRepeat(e) && <Text style={styles.repeat}>Déjà portée 3 jours plus tôt ou moins</Text>}
+              <Pressable style={styles.remove} onPress={() => confirmRemove(e.id)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Retirer de l’historique">
+                <MaterialCommunityIcons name="trash-can-outline" size={18} color={Palette.textSecondary} />
+                <Text style={styles.text}>Retirer</Text>
               </Pressable>
             </View>
-
-            <View style={styles.pieces}>
-              {e.itemIds.map((id) => {
-                const item = items.find((i) => i.id === id);
-                return item ? (
-                  <View key={id} style={styles.piece}>
-                    <Image source={{ uri: item.uri }} style={styles.img} />
-                    <Text style={styles.pieceLabel} numberOfLines={1}>{item.type}</Text>
-                  </View>
-                ) : (
-                  // vêtement supprimé du dressing depuis
-                  <View key={id} style={styles.piece}>
-                    <View style={[styles.img, styles.missing]}>
-                      <MaterialCommunityIcons name="image-off-outline" size={22} color={Palette.textSecondary} />
-                    </View>
-                    <Text style={styles.pieceLabel}>supprimé</Text>
-                  </View>
-                );
-              })}
-            </View>
+            {/* L'état propre ou sale d'aujourd'hui n'a pas de sens pour une tenue passée */}
+            <OutfitBoard items={pieces.map((p) => ({ ...p, clean: true }))} compact style={styles.board} />
           </View>
-        )}
-      />
-    </View>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  list: { padding: 20, gap: 8, paddingBottom: 140 }, // marge basse : barre d'onglets flottante
-  header: { gap: 4, marginBottom: 8 },
-  title: { fontSize: 22, fontWeight: '700', color: Palette.text },
-  sub: { color: Palette.textSecondary },
-  empty: { color: Palette.textSecondary, marginTop: 24 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', marginTop: 12, marginBottom: 4, color: Palette.text },
-  card: { backgroundColor: Palette.surface, borderColor: Palette.border, borderWidth: 1, borderRadius: 18, padding: 12, gap: 8, marginBottom: 8 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  time: { color: Palette.textSecondary },
-  repeatBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 4,
-    backgroundColor: Palette.accentSoft, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3,
-  },
-  repeatText: { color: Palette.warning, fontSize: 12, fontWeight: '600' },
-  pieces: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  piece: { width: 64 },
-  img: { width: 64, height: 64, borderRadius: 12, backgroundColor: Palette.surfaceRaised },
-  missing: { alignItems: 'center', justifyContent: 'center' },
-  pieceLabel: { fontSize: 11, textTransform: 'capitalize', marginTop: 2, color: Palette.text },
-  clearBtn: { alignSelf: 'center', marginTop: 16, padding: 12 },
-  clearText: { color: Palette.danger, fontWeight: '600' },
+  list: { paddingHorizontal: 20, paddingTop: 14, gap: 16, paddingBottom: TabBarSpace },
+  text: { color: Palette.textSecondary, fontSize: 15, lineHeight: 21 },
+  empty: { gap: 18, paddingTop: 8 },
+  day: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  info: { flex: 1, gap: 4 },
+  dayName: { ...Type.section },
+  repeat: { color: Palette.warning, fontSize: 14, lineHeight: 19, fontWeight: '600' },
+  remove: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'flex-start' },
+  board: { width: 172, height: 160 },
+  clear: { marginTop: 8 },
 });

@@ -5,7 +5,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Palette } from '@/constants/theme';
+import { Button } from '@/components/Button';
+import { Header } from '@/components/Header';
+import { Palette, Radius } from '@/constants/theme';
 import { analyzeProduct, type ProductVerdict } from '@/services/clothingRecognition';
 import { COLOR_HEX, COLOR_ORDER, TYPE_LABELS, TYPE_ORDER } from '@/constants/clothing';
 import {
@@ -122,19 +124,13 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} hitSlop={12}>
-          <MaterialCommunityIcons name="arrow-left" size={26} color={Palette.text} />
-        </Pressable>
-        <Text style={styles.title}>Tes articles ({clothes.length})</Text>
-        <Pressable onPress={toggleAll} hitSlop={12}>
+      <Header title={`Tes articles (${clothes.length})`} onBack={onBack}>
+        <Pressable onPress={toggleAll} hitSlop={12} accessibilityRole="button">
           <Text style={styles.link}>Tout cocher</Text>
         </Pressable>
-      </View>
+      </Header>
 
-      <Text style={styles.hint}>
-        Les articles qui ne sont pas des vêtements sont masqués. Touche le type ou la couleur d’un article pour les corriger.
-      </Text>
+      <Text style={styles.hint}>Touche le type ou la couleur d’un article pour les corriger.</Text>
 
       {analysing && (
         <View style={styles.banner}>
@@ -176,14 +172,14 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
         }
         ListFooterComponent={
           ignored.length > 0 ? (
-            <Pressable style={styles.ignoredBtn} onPress={() => setShowIgnored((s) => !s)}>
+            <Pressable style={styles.ignoredBtn} accessibilityRole="button" onPress={() => setShowIgnored((s) => !s)}>
               <MaterialCommunityIcons
                 name={showIgnored ? 'eye-off-outline' : 'eye-outline'}
                 size={16}
                 color={Palette.textSecondary}
               />
               <Text style={styles.ignoredText}>
-                {showIgnored ? 'Masquer' : 'Afficher'} les {ignored.length} articles ignorés (pas des vêtements)
+                {showIgnored ? 'Masquer' : 'Afficher'} {ignored.length > 1 ? `les ${ignored.length} articles ignorés (pas des vêtements)` : 'l’article ignoré (pas un vêtement)'}
               </Text>
             </Pressable>
           ) : null
@@ -202,6 +198,9 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
                 onPress={() => update(item.id, { selected: !item.selected })}
                 disabled={item.kind === 'other'}
                 hitSlop={8}
+                accessibilityRole="checkbox"
+                accessibilityLabel={item.name}
+                accessibilityState={{ checked: item.selected }}
               >
                 <MaterialCommunityIcons
                   name={item.selected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
@@ -219,6 +218,7 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
                       <Text style={styles.pillText}>Pas un vêtement</Text>
                     </View>
                     <Pressable
+                      accessibilityRole="button"
                       style={styles.pill}
                       onPress={() => update(item.id, { kind: 'unknown', analysis: 'skipped', edited: true })}
                     >
@@ -228,6 +228,7 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
                 ) : (
                   <View style={styles.pills}>
                     <Pressable
+                      accessibilityRole="button"
                       style={[styles.pill, !item.typeKnown && styles.pillWarn]}
                       onPress={() =>
                         update(item.id, {
@@ -242,6 +243,7 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
                       </Text>
                     </Pressable>
                     <Pressable
+                      accessibilityRole="button"
                       style={styles.pill}
                       onPress={() =>
                         update(item.id, { color: cycle(COLOR_ORDER, item.color), colorKnown: true, extraColors: [], edited: true })
@@ -250,7 +252,7 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
                       {colors.map((c) => (
                         <View key={c} style={[styles.dot, { backgroundColor: COLOR_HEX[c] }]} />
                       ))}
-                      <Text style={styles.pillText}>{item.colorKnown ? item.color : 'Couleur ?'}</Text>
+                      <Text style={[styles.pillText, styles.capitalize]}>{item.colorKnown ? item.color : 'Couleur ?'}</Text>
                     </Pressable>
                     {item.analysis === 'pending' && <ActivityIndicator size="small" />}
                     {item.analysis === 'done' && (
@@ -266,17 +268,15 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
 
       <View style={styles.footer}>
         {missingType > 0 && (
-          <Text style={styles.note}>
+          <Text style={[styles.note, styles.footerNote]}>
             {missingType} article{missingType > 1 ? 's' : ''} coché{missingType > 1 ? 's' : ''} sans type : touche « Type ? » pour le choisir.
           </Text>
         )}
-        <Pressable
-          style={[styles.primary, (selected.length === 0 || missingType > 0) && styles.primaryDisabled]}
+        <Button
+          label={selected.length ? `Importer ${selected.length} article${selected.length > 1 ? 's' : ''}` : 'Importer'}
           disabled={selected.length === 0 || missingType > 0}
           onPress={() => onConfirm(selected)}
-        >
-          <Text style={styles.primaryText}>Importer {selected.length > 0 ? `(${selected.length})` : ''}</Text>
-        </Pressable>
+        />
       </View>
     </SafeAreaView>
   );
@@ -284,45 +284,42 @@ export default function ImportResults({ items, onBack, onConfirm }: Props) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Palette.background },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, gap: 12 },
-  title: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: Palette.text },
-  link: { color: Palette.accent, fontWeight: '600' },
-  hint: { color: Palette.textSecondary, paddingHorizontal: 16, marginBottom: 8, fontSize: 13 },
+  link: { color: Palette.accent, fontSize: 16, fontWeight: '600' },
+  hint: { color: Palette.textSecondary, paddingHorizontal: 20, marginBottom: 12, fontSize: 15, lineHeight: 20 },
   banner: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8,
-    backgroundColor: Palette.accentSoft, borderRadius: 12, padding: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginBottom: 12,
+    backgroundColor: Palette.accentSoft, borderRadius: Radius.tile, paddingHorizontal: 14, paddingVertical: 10,
   },
-  bannerText: { color: Palette.text, fontSize: 13, fontWeight: '600' },
-  note: { color: Palette.warning, paddingHorizontal: 16, marginBottom: 8, fontSize: 13 },
+  bannerText: { color: Palette.text, fontSize: 15, fontWeight: '600' },
+  note: { color: Palette.warning, paddingHorizontal: 20, marginBottom: 10, fontSize: 15, lineHeight: 20 },
   search: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 8,
-    backgroundColor: Palette.surfaceRaised, borderColor: Palette.border, borderWidth: 1, borderRadius: 14, paddingHorizontal: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginBottom: 12,
+    backgroundColor: Palette.surfaceRaised, borderRadius: Radius.tile, paddingHorizontal: 16, height: 50,
   },
-  input: { flex: 1, paddingVertical: 12, fontSize: 16, color: Palette.text },
-  list: { paddingHorizontal: 16, gap: 8, paddingBottom: 16 },
-  empty: { color: Palette.textSecondary, textAlign: 'center', marginTop: 24 },
+  input: { flex: 1, height: '100%', fontSize: 17, color: Palette.text },
+  list: { paddingHorizontal: 20, gap: 8, paddingBottom: 16 },
+  empty: { color: Palette.textSecondary, fontSize: 16, lineHeight: 22, textAlign: 'center', marginTop: 24 },
   row: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8,
-    borderRadius: 14, backgroundColor: Palette.surface, borderWidth: 1, borderColor: Palette.border,
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10,
+    borderRadius: Radius.tile, backgroundColor: Palette.surface, borderWidth: 2, borderColor: 'transparent',
   },
   rowActive: { borderColor: Palette.accent, backgroundColor: Palette.accentSoft },
   rowIgnored: { opacity: 0.55 },
-  img: { width: 64, height: 64, borderRadius: 12, backgroundColor: Palette.surfaceRaised },
-  info: { flex: 1, gap: 6 },
-  name: { fontSize: 14, color: Palette.text },
+  img: { width: 72, height: 72, borderRadius: 12, backgroundColor: Palette.studio },
+  info: { flex: 1, gap: 8 },
+  name: { fontSize: 15, lineHeight: 20, color: Palette.text },
   pills: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   pill: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: Palette.surfaceRaised,
-    borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4, borderWidth: 1, borderColor: Palette.border,
+    flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: Palette.surfaceRaised,
+    borderRadius: Radius.pill, paddingHorizontal: 12, paddingVertical: 7,
   },
-  pillWarn: { borderColor: Palette.warning },
-  pillText: { fontSize: 12, textTransform: 'capitalize', color: Palette.textSecondary },
+  pillWarn: { backgroundColor: Palette.warningSoft },
+  pillText: { fontSize: 14, color: Palette.text },
+  capitalize: { textTransform: 'capitalize' },
   pillWarnText: { color: Palette.warning, fontWeight: '700' },
-  dot: { width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: Palette.hairline },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: Palette.hairline },
   ignoredBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
-  ignoredText: { color: Palette.textSecondary, fontSize: 13 },
-  footer: { padding: 16, gap: 6 },
-  primary: { backgroundColor: Palette.accent, borderRadius: 16, paddingVertical: 16, alignItems: 'center' },
-  primaryDisabled: { backgroundColor: Palette.surfaceSelected, opacity: 0.55 },
-  primaryText: { color: Palette.onAccent, fontSize: 16, fontWeight: '700' },
+  ignoredText: { color: Palette.textSecondary, fontSize: 15 },
+  footer: { paddingTop: 10, paddingBottom: 12, paddingHorizontal: 20 },
+  footerNote: { paddingHorizontal: 0 },
 });

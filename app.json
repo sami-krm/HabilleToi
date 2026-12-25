@@ -6,9 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "meteovetements",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#0E0A24",
-    "primaryColor": "#8E72FF",
+    "userInterfaceStyle": "automatic",
+    "primaryColor": "#5B34D6",
     "ios": {
       "bundleIdentifier": "com.meteovetements.app",
       "icon": "./assets/images/icon.png"
@@ -33,12 +32,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0E0A24",
+          "backgroundColor": "#6C3BF0",
           "image": "./assets/images/splash-screen.png",
           "resizeMode": "cover",
           "enableFullScreenImage_legacy": true,
           "android": {
-            "backgroundColor": "#0E0A24",
+            "backgroundColor": "#6C3BF0",
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 140
           }
@@ -91,7 +90,21 @@
           ]
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-status-bar",
+        {
+          "style": "light"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
