@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/apercu.png" alt="Écrans de HabilleToi : tenue du jour selon la météo, détails météo, assistant styliste, dressing" width="100%">
+  <img src="docs/apercu.png" alt="Écrans de HabilleToi : tenue du jour selon la météo et dressing en mode clair, tenue du jour et favoris en mode sombre" width="100%">
 </p>
 
 <p align="center">
