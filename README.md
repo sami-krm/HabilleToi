@@ -14,6 +14,11 @@
 </p>
 
 <p align="center">
+  <a href="video/renders/habilletoi-motion-60fps-v2.mp4"><img src="docs/film.gif" alt="Film de présentation de HabilleToi : la météo du jour, ton dressing, la bonne tenue et la valise" width="320"></a><br>
+  <a href="video/renders/habilletoi-motion-60fps-v2.mp4">Voir le film complet avec le son (38 s)</a>
+</p>
+
+<p align="center">
   <img alt="Expo" src="https://img.shields.io/badge/Expo-57-000020?logo=expo&logoColor=white">
   <img alt="React Native" src="https://img.shields.io/badge/React%20Native-0.86-61DAFB?logo=react&logoColor=black">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
