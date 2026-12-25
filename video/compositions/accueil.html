@@ -1,0 +1,89 @@
+<template>
+<style>
+#root { position:absolute; inset:0; overflow:hidden; }
+#ac-bg { position:absolute; inset:0; background:#6C3BF0; }
+#ac-title { position:absolute; left:0; right:0; top:300px; text-align:center; font-size:122px; color:#fff; }
+#ac-fly { position:absolute; left:-1121px;top:0;width:2400px;height:1920px;transform-origin:0 0; }
+#ac-phone { position:absolute; left:124px; top:496px; width:832px; height:1766px; border-radius:128px; background:#0E0A24; }
+#ac-screen { position:absolute; left:16px; top:16px; width:800px; height:1734px; border-radius:112px; overflow:hidden; font-family:Inter; color:#fff; background:#fff; }
+#ac-head { position:absolute; left:0; top:0; width:800px; height:608px; overflow:hidden; }
+#ac-land { position:absolute; left:0; top:-16px; width:800px; height:640px; }
+#ac-veil { position:absolute; inset:0; background:linear-gradient(75deg, rgba(14,10,36,.62) 0%, rgba(14,10,36,.42) 45%, rgba(14,10,36,0) 88%); }
+#ac-isle { position:absolute; left:275px; top:24px; width:250px; height:70px; border-radius:40px; background:#000; }
+#ac-city { position:absolute; left:40.7px; top:126.2px; height:89.6px; display:flex; align-items:center; gap:4px; font-size:48.9px; font-weight:800; font-family:Nunito; }
+#ac-ava { position:absolute; right:40.7px; top:126.2px; width:85.5px; height:85.5px; border-radius:50%; background:rgba(255,255,255,.2); display:flex; align-items:center; justify-content:center; }
+#ac-seg { position:absolute; left:40.7px; right:40.7px; top:240.2px; height:89.6px; border-radius:99px; background:rgba(14,10,36,.38); display:flex; padding:6.1px; font-size:30.5px; font-weight:600; }
+#ac-seg span { flex:1; display:flex; align-items:center; justify-content:center; border-radius:99px; }
+#ac-now { position:absolute; left:40.7px; top:348.1px; height:142.5px; display:flex; align-items:center; gap:28.5px; }
+#ac-temp { font-family:Nunito; font-weight:800; font-size:130.3px; letter-spacing:-4px; line-height:1; min-width:187.3px; }
+#ac-cond { font-size:36.6px; font-weight:700; line-height:1.28; } #ac-range { font-size:32.6px; font-weight:500; }
+#ac-adv { position:absolute; left:40.7px; right:40.7px; top:494.7px; font-size:34.6px; line-height:44.8px; font-weight:700; }
+.ac-occ { position:absolute; top:634.4000000000001px; width:179.6px; text-align:center; font-size:32.6px; font-weight:500; color:#5F5B75; }
+#ac-rail { position:absolute; left:0; top:705.7px; width:800px; height:6.1px; background:rgba(14,10,36,.18); }
+#ac-board { position:absolute; left:40.7px; top:751.5px; width:718.6px; height:618.8px; border-radius:48.9px; background:#EDEDF1; transform-origin:12.5% 0; }
+#ac-card { position:absolute; left:40px; top:1318px; width:1000px; height:389.4px; border-radius:70.8px; background:#F4F4F7; overflow:hidden; box-shadow:0 26px 60px rgba(14,10,36,.34); font-family:Inter; color:#0E0A24; }
+#ac-row { position:absolute; left:29.5px; top:41.3px; display:flex; }
+.ac-hour { width:171.1px; height:306.8px; border-radius:40px; display:flex; flex-direction:column; align-items:center; gap:17.7px; flex:none; }
+.ac-ht { font-size:41.3px; line-height:53.1px; font-weight:600; color:#5F5B75; } .ac-now .ac-ht { color:#0E0A24; font-weight:700; } .ac-hv { font-family:Nunito; font-size:53.1px; line-height:64.9px; font-weight:800; } .ac-rain { font-size:35.4px; line-height:44.2px; font-weight:700; color:#2560D8; }
+#ac-plus { position:absolute; left:440px; top:860px; width:200px; height:200px; }
+</style>
+<div id="root" data-composition-id="accueil" data-width="1080" data-height="1920">
+<div id="ac-bg"></div>
+<div id="ac-title" class="disp">Heure par heure</div>
+<div id="ac-phone" data-layout-allow-overflow><div id="ac-screen">
+<div id="ac-head"><img id="ac-land" src="assets/img/doux.jpg" alt=""><div id="ac-veil"></div>
+<div id="ac-city">Paris<span class="mci"  style="font-size:48.9px;color:#fff">&#xf0140;</span></div><div id="ac-ava"><span class="mci"  style="font-size:48.9px;color:#fff">&#xf0004;</span></div>
+<div id="ac-seg"><span style="background:#fff;color:#0E0A24">Aujourd’hui</span><span>Demain</span><span>Après-demain</span></div>
+<div id="ac-now"><div id="ac-temp"><span id="ac-num">16</span>°</div><div><div id="ac-cond">Éclaircies</div><div id="ac-range">9° à 18°</div></div></div>
+<div id="ac-adv">Pluie vers 16 h : prends une veste imperméable.</div></div>
+<div id="ac-rail"></div><div class="ac-occ" style="left:40.7px;color:#0E0A24;font-weight:700">Casual</div><div class="ac-occ" style="left:220.4px">Sport</div><div class="ac-occ" style="left:400.0px">Formel</div><div class="ac-occ" style="left:579.6px">Soirée</div>
+<div id="ac-board"><svg class="g " viewBox="0 0 200 200" style="left:28.2px;top:3.3px;width:325.3px;height:325.3px;color:#1F2A44;"><use href="#g-veste"/></svg><svg class="g " viewBox="0 0 200 200" style="left:28.2px;top:290.3px;width:325.3px;height:325.3px;color:#FFFFFF;"><use href="#g-raye"/></svg><svg class="g " viewBox="0 0 200 200" style="left:334.7px;top:30.0px;width:386.1px;height:386.1px;color:#D8C3A5;"><use href="#g-pantalon"/></svg><svg class="g " viewBox="0 0 200 200" style="left:434.8px;top:417.1px;width:185.9px;height:185.9px;color:#D32F2F;"><use href="#g-baskets"/></svg></div><svg id="ac-hook" viewBox="89.5 34.5 49 91.5" style="position:absolute;left:109.2px;top:687.3000000000001px;width:42.7px;height:79.3px;overflow:visible" preserveAspectRatio="none"><path fill="#F08A24" d="M121.50 126 L121.50 82.32 A24.50 24.50 0 1 0 89.50 59 A7.50 7.50 0 0 0 104.50 59 A9.50 9.50 0 1 1 114 68.50 A7.50 7.50 0 0 0 106.50 76.00 L106.50 126 Z"/></svg>
+</div></div>
+<img id="ac-fly" data-layout-ignore src="assets/img/doux.jpg" alt=""><div id="ac-isle" style="left:415px;top:536px"></div>
+<div id="ac-card" data-layout-allow-overflow data-layout-allow-overlap><div id="ac-row">
+<div class="ac-hour ac-now" id="ac-h0"><span class="ac-ht">Maint.</span><span class="mci"  style="font-size:70.8px;color:#F08A24">&#xf0595;</span><span class="ac-hv">16°</span><span class="ac-rain"></span></div>
+<div class="ac-hour" id="ac-h1"><span class="ac-ht">10 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0595;</span><span class="ac-hv">16°</span><span class="ac-rain"></span></div>
+<div class="ac-hour" id="ac-h2"><span class="ac-ht">11 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0590;</span><span class="ac-hv">17°</span><span class="ac-rain"></span></div>
+<div class="ac-hour" id="ac-h3"><span class="ac-ht">12 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0599;</span><span class="ac-hv">18°</span><span class="ac-rain"></span></div>
+<div class="ac-hour" id="ac-h4"><span class="ac-ht">13 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0599;</span><span class="ac-hv">18°</span><span class="ac-rain"></span></div>
+<div class="ac-hour" id="ac-h5"><span class="ac-ht">14 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0590;</span><span class="ac-hv">18°</span><span class="ac-rain"></span></div>
+<div class="ac-hour" id="ac-h6"><span class="ac-ht">15 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0590;</span><span class="ac-hv">17°</span><span class="ac-rain">30 %</span></div>
+<div class="ac-hour" id="ac-h7"><span class="ac-ht">16 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0597;</span><span class="ac-hv">15°</span><span class="ac-rain">55 %</span></div>
+<div class="ac-hour" id="ac-h8"><span class="ac-ht">17 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0597;</span><span class="ac-hv">14°</span><span class="ac-rain">80 %</span></div>
+<div class="ac-hour" id="ac-h9"><span class="ac-ht">18 h</span><span class="mci"  style="font-size:70.8px;color:#5F5B75">&#xf0597;</span><span class="ac-hv">13°</span><span class="ac-rain">70 %</span></div>
+</div></div>
+<svg id="ac-plus" viewBox="0 0 200 200" data-layout-ignore><path d="M72 0H128V72H200V128H128V200H72V128H0V72H72Z" fill="#fff"/></svg>
+</div>
+<script>
+(() => {
+  const B = 60 / 126; // un temps de la musique (126 BPM) ; la scène commence sur un début de mesure
+  const tl = gsap.timeline({ paused: true });
+  // Le ciel plein cadre se range en haut de l'écran d'accueil
+  tl.fromTo("#ac-fly", { x: 0, y: 0, scale: 1, clipPath: "inset(0px 0px 0px 0px round 0px 0px 0px 0px)" }, { x: 1261, y: 496, scale: 1 / 3, clipPath: "inset(48px 0px 48px 0px round 336px 336px 0px 0px)", duration: 0.46, ease: "power3.inOut" }, 0);
+  tl.set("#ac-fly", { opacity: 0 }, 1 * B);
+  tl.fromTo("#ac-isle", { scale: 0 }, { scale: 1, duration: 0.2, ease: "back.out(1.6)" }, 1 * B);
+  tl.fromTo("#ac-phone", { y: 1500 }, { y: 0, duration: 0.4, ease: "power3.out" }, 0.06);
+  tl.fromTo("#ac-title", { y: -520 }, { y: 0, duration: 0.45, ease: "back.out(1.6)" }, 0.75 * B);
+  const n = { v: -3 };
+  tl.to(n, { v: 16, duration: 1 * B, ease: "power2.out", onUpdate: () => { document.getElementById("ac-num").textContent = String(Math.round(n.v)).replace("-", "−"); } }, 1 * B);
+  const pop = (sel, beat, o = "0% 50%") => tl.fromTo(sel, { scale: 0, transformOrigin: o }, { scale: 1, duration: 0.34, ease: "back.out(1.9)" }, beat * B);
+  pop("#ac-city", 1); pop("#ac-ava", 1.25, "50% 50%"); pop("#ac-seg", 1.5, "50% 50%"); pop("#ac-cond", 1.75); pop("#ac-range", 2);
+  tl.fromTo("#ac-temp", { scale: 1.2, transformOrigin: "0% 50%" }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 2 * B);
+  pop("#ac-adv", 2.5);
+  // La carte de tenue s'accroche et se balance, comme dans l'app
+  tl.fromTo("#ac-hook", { scale: 0, transformOrigin: "50% 27%" }, { scale: 1, duration: 0.3, ease: "back.out(2)" }, 1 * B);
+  tl.fromTo("#ac-board", { rotation: 9 }, { rotation: 0, duration: 1.1, ease: "elastic.out(1.1, 0.35)" }, 1 * B);
+  tl.fromTo("#ac-card", { y: 760 }, { y: 0, duration: 0.4, ease: "expo.out" }, 3.5 * B);
+  // Une heure par double croche, puis la rangée avance jusqu'à la pluie
+  for (let i = 0; i < 10; i++) tl.fromTo("#ac-h" + i, { scale: 0, y: 120 }, { scale: 1, y: 0, duration: 0.34, ease: "back.out(1.9)" }, (4 + Math.min(i, 5) * 0.25) * B);
+  tl.to("#ac-row", { x: -342, duration: 0.23, ease: "expo.out" }, 6 * B);
+  tl.to("#ac-row", { x: -770, duration: 0.3, ease: "expo.out" }, 6.5 * B);
+  tl.fromTo("#ac-h7", { backgroundColor: "rgba(37,96,216,0)" }, { backgroundColor: "rgba(37,96,216,0.18)", duration: 0.12, immediateRender: false }, 7 * B);
+  tl.fromTo("#ac-h7", { scale: 1.2 }, { scale: 1, duration: 0.3, ease: "back.out(2)", immediateRender: false }, 7 * B);
+  // Le « + » de l'équation grandit et devient la page blanche du dressing
+  tl.fromTo("#ac-plus", { scale: 0, rotation: -90 }, { scale: 1.6, rotation: 0, duration: 0.18, ease: "back.out(1.8)" }, 7.25 * B);
+  tl.to("#ac-plus", { scale: 46, duration: 0.17, ease: "power3.in" }, 8 * B - 0.17);
+  window.__timelines["accueil"] = tl;
+})();
+</script>
+</template>

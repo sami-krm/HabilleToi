@@ -1,0 +1,67 @@
+<template>
+<style>
+#root { position:absolute; inset:0; overflow:hidden; }
+#va-bg { position:absolute; inset:0; background:#FFB347; }
+#va-title { position:absolute; left:0; right:0; top:290px; text-align:center; font-size:128px; color:#0E0A24; }
+#va-panel { position:absolute; left:70px; top:462px; width:940px; height:1272px; border-radius:80px; background:#fff; font-family:Inter; color:#0E0A24; }
+#va-back { position:absolute; left:46px; top:44px; width:94px; height:94px; border-radius:50%; background:#E9E9EF; display:flex; align-items:center; justify-content:center; }
+#va-city { position:absolute; left:168px; top:34px; font-family:Nunito; font-size:58px; line-height:66px; font-weight:800; }
+#va-dates { position:absolute; left:168px; top:100px; font-size:35px; line-height:46px; color:#5F5B75; }
+#va-met { position:absolute; left:46px; top:182px; width:848px; height:118px; border-radius:56px; background:#F4F4F7; display:flex; align-items:center; gap:22px; padding:0 38px; font-size:38px; font-weight:600; }
+.va-sec { position:absolute; left:46px; top:340px; font-family:Nunito; font-size:50px; line-height:58px; font-weight:800; }
+#va-track { position:absolute; left:46px; top:430px; width:848px; height:22px; border-radius:11px; background:#DCDBE6; overflow:hidden; }
+#va-fill { width:848px; height:22px; border-radius:11px; background:#5B34D6; }
+.va-row { position:absolute; left:28px; width:884px; height:146px; border-radius:40px; }
+.va-im { position:absolute; left:18px; top:6px; width:134px; height:134px; border-radius:36px; background:#EDEDF1; }
+.va-nm { position:absolute; left:184px; top:24px; font-size:42px; font-weight:600; } .va-nm span { position:relative; }
+.va-nm b { position:absolute; left:0; right:0; top:27px; height:4px; background:#5F5B75; }
+.va-nm i { display:block; margin-top:10px; width:36px; height:36px; border-radius:50%; border:2px solid rgba(14,10,36,.18); }
+.va-ck { position:absolute; right:22px; top:36px; width:74px; height:74px; } .va-ck span { position:absolute; inset:0; line-height:1; }
+</style>
+<div id="root" data-composition-id="valise" data-width="1080" data-height="1920">
+<div id="va-bg"></div>
+<div id="va-title" class="disp">Et ta valise</div>
+<div id="va-panel"><div id="va-back"><span class="mci"  style="font-size:52px;color:#0E0A24">&#xf004d;</span></div><div id="va-city">Lisbonne</div><div id="va-dates">Du 8 mai au 11 mai, dans 3 jours</div>
+<div id="va-met"><span class="mci"  style="font-size:56px;color:#5F5B75">&#xf0599;</span>De 16° à 24°, pas de pluie prévue</div>
+<div id="va-sec" class="va-sec"><span id="va-n">0</span> sur 5 dans la valise</div><div id="va-ok" class="va-sec" data-layout-allow-overlap>Valise prête</div>
+<div id="va-track"><div id="va-fill"></div></div>
+<div class="va-row" id="va-r0" style="top:498px"><div class="va-im" id="va-i0"><svg id="va-g0" class="g " viewBox="0 0 200 200" style="left:11px;top:10px;width:112px;height:112px;color:#FFFFFF;"><use href="#g-raye"/></svg></div><div class="va-nm"><span id="va-t0">T-shirt<b id="va-s0"></b></span><i style="background:#FFFFFF"></i></div><div class="va-ck" data-layout-ignore><span class="mci" id="va-o0" style="font-size:74px;color:#5F5B75">&#xf0766;</span><span class="mci" id="va-x0" style="font-size:74px;color:#17784C">&#xf05e0;</span></div></div>
+<div class="va-row" id="va-r1" style="top:648px"><div class="va-im" id="va-i1"><svg id="va-g1" class="g " viewBox="0 0 200 200" style="left:11px;top:10px;width:112px;height:112px;color:#8FB8FF;"><use href="#g-chemise"/></svg></div><div class="va-nm"><span id="va-t1">Chemise<b id="va-s1"></b></span><i style="background:#8FB8FF"></i></div><div class="va-ck" data-layout-ignore><span class="mci" id="va-o1" style="font-size:74px;color:#5F5B75">&#xf0766;</span><span class="mci" id="va-x1" style="font-size:74px;color:#17784C">&#xf05e0;</span></div></div>
+<div class="va-row" id="va-r2" style="top:798px"><div class="va-im" id="va-i2"><svg id="va-g2" class="g " viewBox="0 0 200 200" style="left:11px;top:10px;width:112px;height:112px;color:#46689C;"><use href="#g-pantalon"/></svg></div><div class="va-nm"><span id="va-t2">Pantalon<b id="va-s2"></b></span><i style="background:#46689C"></i></div><div class="va-ck" data-layout-ignore><span class="mci" id="va-o2" style="font-size:74px;color:#5F5B75">&#xf0766;</span><span class="mci" id="va-x2" style="font-size:74px;color:#17784C">&#xf05e0;</span></div></div>
+<div class="va-row" id="va-r3" style="top:948px"><div class="va-im" id="va-i3"><svg id="va-g3" class="g " viewBox="0 0 200 200" style="left:11px;top:10px;width:112px;height:112px;color:#D8C3A5;"><use href="#g-veste"/></svg></div><div class="va-nm"><span id="va-t3">Veste légère<b id="va-s3"></b></span><i style="background:#D8C3A5"></i></div><div class="va-ck" data-layout-ignore><span class="mci" id="va-o3" style="font-size:74px;color:#5F5B75">&#xf0766;</span><span class="mci" id="va-x3" style="font-size:74px;color:#17784C">&#xf05e0;</span></div></div>
+<div class="va-row" id="va-r4" style="top:1098px"><div class="va-im" id="va-i4"><svg id="va-g4" class="g " viewBox="0 0 200 200" style="left:11px;top:10px;width:112px;height:112px;color:#F4C430;"><use href="#g-baskets"/></svg></div><div class="va-nm"><span id="va-t4">Chaussures<b id="va-s4"></b></span><i style="background:#F4C430"></i></div><div class="va-ck" data-layout-ignore><span class="mci" id="va-o4" style="font-size:74px;color:#5F5B75">&#xf0766;</span><span class="mci" id="va-x4" style="font-size:74px;color:#17784C">&#xf05e0;</span></div></div></div>
+</div>
+<script>
+(() => {
+  const B = 60 / 126; // un temps de la musique (126 BPM) ; la scène commence sur un début de mesure
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo("#va-title", { scale: 1.25 }, { scale: 1, duration: 0.45, ease: "back.out(2)" }, 0);
+  tl.fromTo("#va-panel", { y: 1500 }, { y: 0, duration: 0.42, ease: "expo.out" }, 0);
+  tl.fromTo(".va-row", { x: 1000 }, { x: 0, duration: 0.36, ease: "expo.out", stagger: 0.04 }, 0.12);
+  tl.set("#va-fill", { scaleX: 0, transformOrigin: "0% 50%" }, 0);
+  tl.set("#va-ok", { opacity: 0 }, 0);
+  // Une pièce cochée par temps : elle s'efface, se raye, et la barre avance avec elle
+  for (let i = 0; i < 5; i++) {
+    const t = (2 + i) * B;
+    tl.set("#va-x" + i, { scale: 0 }, 0);
+    tl.set("#va-s" + i, { scaleX: 0, transformOrigin: "0% 50%" }, 0);
+    tl.fromTo("#va-x" + i, { scale: 1.9 }, { scale: 1, duration: 0.32, ease: "back.out(2)", immediateRender: false }, t);
+    tl.set("#va-o" + i, { opacity: 0 }, t);
+    tl.fromTo("#va-g" + i, { y: -46, rotation: i % 2 ? 16 : -16 }, { y: 0, rotation: 0, duration: 0.4, ease: "bounce.out", immediateRender: false }, t);
+    tl.to("#va-i" + i, { opacity: 0.45, duration: 0.15 }, t + 0.4);
+    tl.to("#va-s" + i, { scaleX: 1, duration: 0.2, ease: "power2.out" }, t + 0.06);
+    tl.to("#va-t" + i, { color: "#5F5B75", duration: 0.2 }, t + 0.06);
+    tl.fromTo("#va-r" + i, { backgroundColor: "#ECE7FC" }, { backgroundColor: "#FFFFFF", duration: 0.45, immediateRender: false }, t);
+    tl.to("#va-fill", { scaleX: (i + 1) / 5, duration: 0.24, ease: "expo.out" }, t);
+    tl.set("#va-n", { textContent: i + 1 }, t);
+  }
+  tl.to("#va-fill", { backgroundColor: "#17784C", duration: 0.1 }, 7 * B);
+  tl.set("#va-sec", { opacity: 0 }, 7 * B); tl.set("#va-ok", { opacity: 1 }, 7 * B);
+  tl.fromTo("#va-ok", { scale: 1.3, transformOrigin: "0% 50%" }, { scale: 1, duration: 0.3, ease: "back.out(2)", immediateRender: false }, 7 * B);
+  tl.fromTo("#va-panel", { scale: 1.05 }, { scale: 1, duration: 0.3, ease: "back.out(2)", immediateRender: false }, 7 * B);
+  tl.to("#va-panel", { y: 1500, duration: 0.2, ease: "power3.in" }, 8 * B - 0.2);
+  tl.to("#va-title", { y: -700, duration: 0.2, ease: "power3.in" }, 8 * B - 0.2);
+  window.__timelines["valise"] = tl;
+})();
+</script>
+</template>

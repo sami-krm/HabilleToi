@@ -1,0 +1,122 @@
+<template>
+<style>
+#root { position:absolute; inset:0; overflow:hidden; }
+.in-full { position:absolute; inset:0; }
+.in-land { position:absolute; left:-1121px; top:0; width:2400px; height:1920px; transform-origin:2051px 1200px; opacity:0; }
+#in-rail { position:absolute; left:-20px; top:760px; width:1120px; height:26px; background:#0E0A24; }
+.in-hung { position:absolute; left:56px; top:770px; width:968px; height:1000px; transform-origin:484px 0; opacity:0; }
+.in-p { position:absolute; }
+#in-line { position:absolute; left:0; right:0; top:300px; text-align:center; font-size:118px; color:#fff; }
+.in-word { position:absolute; left:0; right:0; top:448px; text-align:center; font-size:178px; opacity:0; }
+</style>
+<div id="root" data-composition-id="intro" data-width="1080" data-height="1920">
+<div id="in-bg" class="in-full" style="background:#6C3BF0"></div>
+<img id="in-l1" class="in-land" data-layout-ignore src="assets/img/froid.jpg" alt=""><img id="in-l2" class="in-land" data-layout-ignore src="assets/img/doux.jpg" alt=""><img id="in-l3" class="in-land" data-layout-ignore src="assets/img/chaud.jpg" alt="">
+<div id="in-rack" class="in-full"><div id="in-rail"></div>
+<div id="in-h1" class="in-hung"><svg class="g" viewBox="0 0 256 256" style="left:256px;top:-104px;width:512px;height:512px"><use href="#b-hook"/></svg>
+<svg class="g " viewBox="0 0 200 200" style="left:54px;top:54px;width:860px;height:860px;color:#000;"><use href="#g-hanger"/></svg><svg class="g " viewBox="0 0 200 200" style="left:54px;top:86px;width:860px;height:860px;color:#FFFFFF;"><use href="#g-tshirt"/></svg></div>
+<div id="in-h2" class="in-hung"><svg class="g" viewBox="0 0 256 256" style="left:256px;top:-104px;width:512px;height:512px"><use href="#b-hook"/></svg>
+<svg class="g " viewBox="0 0 200 200" style="left:54px;top:54px;width:860px;height:860px;color:#000;"><use href="#g-hanger"/></svg><svg class="g " viewBox="0 0 200 200" style="left:54px;top:86px;width:860px;height:860px;color:#2F6FED;"><use href="#g-doudoune"/></svg></div>
+<div id="in-h3" class="in-hung"><svg class="g" viewBox="0 0 256 256" style="left:256px;top:-104px;width:512px;height:512px"><use href="#b-hook"/></svg>
+<svg class="g " viewBox="0 0 200 200" style="left:184px;top:80px;width:600px;height:600px;color:#000;"><use href="#g-hanger"/></svg><svg class="g " viewBox="0 0 200 200" style="left:84px;top:20px;width:800px;height:800px;color:#2E8B57;"><use href="#g-short"/></svg></div>
+<div id="in-h4" class="in-hung"><svg class="g" viewBox="0 0 256 256" style="left:256px;top:-104px;width:512px;height:512px"><use href="#b-hook"/></svg>
+<svg class="g " viewBox="0 0 200 200" style="left:54px;top:54px;width:860px;height:860px;color:#000;"><use href="#g-hanger"/></svg><svg class="g " viewBox="0 0 200 200" style="left:54px;top:86px;width:860px;height:860px;color:#F4C430;"><use href="#g-pull"/></svg></div></div>
+<div id="in-line" class="disp">Je mets quoi ?</div>
+<div id="in-line2" class="disp in-word" style="top:300px;font-size:118px;color:#fff">Et dehors ?</div>
+<div id="in-w1" class="disp in-word" style="color:#FFB347">T-shirt ?</div>
+<div id="in-w2" class="disp in-word" style="font-size:150px;top:462px;color:#2F6FED">Doudoune ?</div>
+<div id="in-w3" class="disp in-word" style="color:#1C6B3F">Short ?</div>
+<div id="in-w4" class="disp in-word" style="color:#F4C430">Pull ?</div>
+<div id="in-t1" class="disp in-word" style="color:#fff">7° à 8 h</div>
+<div id="in-t2" class="disp in-word" style="color:#fff">16° à midi</div>
+<div id="in-t3" class="disp in-word" style="color:#fff">25° à 16 h</div>
+<div id="in-pile" class="in-full" data-layout-allow-overflow data-layout-ignore>
+<div class="in-p" id="in-p0" style="left:-60px;top:1440px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#1F2A44;"><use href="#g-pantalon"/></svg></div>
+<div class="in-p" id="in-p1" style="left:560px;top:1420px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#D32F2F;"><use href="#g-pull"/></svg></div>
+<div class="in-p" id="in-p2" style="left:230px;top:1450px;width:540px;height:540px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:540px;height:540px;color:#8FB8FF;"><use href="#g-chemise"/></svg></div>
+<div class="in-p" id="in-p3" style="left:700px;top:1290px;width:430px;height:430px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:430px;height:430px;color:#F4C430;"><use href="#g-baskets"/></svg></div>
+<div class="in-p" id="in-p4" style="left:-80px;top:1160px;width:600px;height:600px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:600px;height:600px;color:#2F6FED;"><use href="#g-doudoune"/></svg></div>
+<div class="in-p" id="in-p5" style="left:420px;top:1170px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#F48FB1;"><use href="#g-robe"/></svg></div>
+<div class="in-p" id="in-p6" style="left:690px;top:1040px;width:480px;height:480px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:480px;height:480px;color:#2E8B57;"><use href="#g-short"/></svg></div>
+<div class="in-p" id="in-p7" style="left:180px;top:980px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#FFFFFF;"><use href="#g-raye"/></svg></div>
+<div class="in-p" id="in-p8" style="left:-70px;top:860px;width:480px;height:480px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:480px;height:480px;color:#7E57C2;"><use href="#g-echarpe"/></svg></div>
+<div class="in-p" id="in-p9" style="left:560px;top:800px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#F57C00;"><use href="#g-parapluie"/></svg></div>
+<div class="in-p" id="in-p10" style="left:150px;top:690px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#D8C3A5;"><use href="#g-veste"/></svg></div>
+<div class="in-p" id="in-p11" style="left:700px;top:640px;width:420px;height:420px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:420px;height:420px;color:#D32F2F;"><use href="#g-bonnet"/></svg></div>
+<div class="in-p" id="in-p12" style="left:-60px;top:520px;width:540px;height:540px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:540px;height:540px;color:#FFFFFF;"><use href="#g-tshirt"/></svg></div>
+<div class="in-p" id="in-p13" style="left:440px;top:430px;width:560px;height:560px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:560px;height:560px;color:#F4C430;"><use href="#g-pull"/></svg></div>
+<div class="in-p" id="in-p14" style="left:160px;top:260px;width:540px;height:540px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:540px;height:540px;color:#2F6FED;"><use href="#g-pantalon"/></svg></div>
+<div class="in-p" id="in-p15" style="left:600px;top:250px;width:440px;height:440px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:440px;height:440px;color:#F57C00;"><use href="#g-lunettes"/></svg></div>
+<div class="in-p" id="in-p16" style="left:-50px;top:90px;width:540px;height:540px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:540px;height:540px;color:#F48FB1;"><use href="#g-chemise"/></svg></div>
+<div class="in-p" id="in-p17" style="left:480px;top:-20px;width:600px;height:600px"><svg class="g " viewBox="0 0 200 200" style="left:0px;top:0px;width:600px;height:600px;color:#2E8B57;"><use href="#g-doudoune"/></svg></div>
+</div>
+</div>
+<script>
+(() => {
+  const B = 60 / 126; // un temps de la musique (126 BPM) ; la scène commence sur un début de mesure
+  const tl = gsap.timeline({ paused: true });
+  const stamp = (sel, beat, rot = -4) => {
+    tl.set(sel, { opacity: 1 }, beat * B);
+    tl.fromTo(sel, { scale: 1.28, rotation: rot }, { scale: 1, rotation: 0, duration: 0.42, ease: "back.out(2.2)", immediateRender: false }, beat * B);
+  };
+  // Un vêtement file sur la tringle, le suivant s'arrête net sur le clap et se balance au crochet
+  const swap = (out, inn, beat, dir, bg, ink) => {
+    const t = beat * B;
+    tl.to(out, { x: -1250 * dir, rotation: 22 * dir, duration: 0.2, ease: "power3.in" }, t - 0.2);
+    tl.set(out, { opacity: 0 }, t);
+    tl.set("#in-bg", { backgroundColor: bg }, t);
+    tl.set("#in-line", { color: ink }, t);
+    tl.set(inn, { opacity: 1 }, t);
+    tl.fromTo(inn, { x: 300 * dir }, { x: 0, duration: 0.3, ease: "expo.out", immediateRender: false }, t);
+    tl.fromTo(inn, { rotation: 20 * dir }, { rotation: 0, duration: 0.95, ease: "elastic.out(1.1, 0.34)", immediateRender: false }, t);
+  };
+  tl.set("#in-h1", { opacity: 1 }, 0);
+  tl.fromTo("#in-h1", { rotation: -9 }, { rotation: 0, duration: 0.46, ease: "power2.out" }, 0);
+  tl.fromTo("#in-h1", { rotation: 13 }, { rotation: 0, duration: 0.7, ease: "elastic.out(1.1, 0.34)", immediateRender: false }, 1 * B);
+  stamp("#in-w1", 1);
+  swap("#in-h1", "#in-h2", 3, 1, "#F2F2F4", "#0E0A24"); tl.set("#in-w1", { opacity: 0 }, 3 * B); stamp("#in-w2", 3, 4);
+  swap("#in-h2", "#in-h3", 5, -1, "#F7B5CB", "#0E0A24"); tl.set("#in-w2", { opacity: 0 }, 5 * B); stamp("#in-w3", 5);
+  swap("#in-h3", "#in-h4", 7, 1, "#2F6FED", "#FFFFFF"); tl.set("#in-w3", { opacity: 0 }, 7 * B); stamp("#in-w4", 7, 4);
+  // Mesure 2 : la tringle sort, la météo change d'avis toute la journée
+  tl.to("#in-rack", { y: -1900, duration: 0.2, ease: "power3.in" }, 8 * B - 0.2);
+  tl.set(["#in-line", "#in-w4"], { opacity: 0 }, 8 * B);
+  const sky = (img, word, beat, prev) => {
+    tl.set(img, { opacity: 1 }, beat * B);
+    tl.fromTo(img, { scale: 1.16 }, { scale: 1, duration: 0.7, ease: "expo.out", immediateRender: false }, beat * B);
+    if (prev) tl.set(prev, { opacity: 0 }, beat * B);
+    stamp(word, beat, 0);
+  };
+  sky("#in-l1", "#in-t1", 8); stamp("#in-line2", 8, 0);
+  sky("#in-l2", "#in-t2", 10, "#in-t1");
+  sky("#in-l3", "#in-t3", 12, "#in-t2");
+  // La pile : chaque pièce touche le tas sur un demi-temps, puis de plus en plus serré avec la montée
+  const drop = (sel, beat, rot) => {
+    const t = beat * B;
+    tl.fromTo(sel, { y: -2300, rotation: rot - 50 }, { y: 0, rotation: rot, duration: 0.34, ease: "power2.in" }, t - 0.34);
+    tl.fromTo(sel, { scaleY: 0.84, scaleX: 1.1 }, { scaleY: 1, scaleX: 1, duration: 0.35, ease: "elastic.out(1, 0.45)", immediateRender: false }, t);
+  };
+  drop("#in-p0", 8.5, -68);
+  drop("#in-p1", 9, 24);
+  drop("#in-p2", 9.5, -14);
+  drop("#in-p3", 10, -18);
+  drop("#in-p4", 10.5, 18);
+  drop("#in-p5", 11, -30);
+  drop("#in-p6", 11.5, 28);
+  drop("#in-p7", 12, 12);
+  drop("#in-p8", 12.5, -24);
+  drop("#in-p9", 13, 34);
+  drop("#in-p10", 13.5, -10);
+  drop("#in-p11", 14, 20);
+  drop("#in-p12", 14.25, -22);
+  drop("#in-p13", 14.5, 16);
+  drop("#in-p14", 14.75, 38);
+  drop("#in-p15", 15, -12);
+  drop("#in-p16", 15.12, 14);
+  drop("#in-p17", 15.25, -16);
+  // Dernier demi-temps : tout est aspiré, et le drop tombe
+  tl.to(".in-p", { y: -2500, rotation: "+=40", duration: 0.2, ease: "power3.in", stagger: { amount: 0.03, from: "end" } }, 16 * B - 0.24);
+  tl.to(["#in-t3", "#in-line2"], { y: -900, duration: 0.2, ease: "power3.in" }, 16 * B - 0.22);
+  window.__timelines["intro"] = tl;
+})();
+</script>
+</template>

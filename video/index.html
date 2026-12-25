@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <title>HabilleToi — film motion design</title>
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "MCI"; src: url("assets/fonts/MaterialCommunityIcons.ttf"); }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #6C3BF0; }
+      .disp { font-family: Nunito; font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+      .mci { font-family: MCI; font-weight: 400; line-height: 1; }
+      .g { position: absolute; display: block; overflow: visible; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="38" data-width="1080" data-height="1920">
+<svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<!-- currentColor = couleur du vêtement ; ombres en noir transparent, coutures en trait -->
+<clipPath id="g-clip-doudoune"><path d="M72 34 Q70 12 100 12 Q130 12 128 34 L152 40 Q168 45 172 62 L193 148 Q195 158 185 161 L170 164 Q161 165 158 156 L150 122 V174 Q150 188 136 188 H64 Q50 188 50 174 V122 L42 156 Q39 165 30 164 L15 161 Q5 158 7 148 L28 62 Q32 45 48 40Z"/></clipPath>
+<symbol id="g-hanger" viewBox="0 0 200 200" overflow="visible">
+  <path d="M100 20 L172 52 M100 20 L28 52" fill="none" stroke="#C98A4B" stroke-width="9" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-tshirt" viewBox="0 0 200 200" overflow="visible">
+  <path d="M72 30 Q100 48 128 30 L128 44 H72Z" fill="#000" opacity=".28"/>
+  <path fill="currentColor" d="M70 30 Q100 60 130 30 L160 41 Q168 44 172 52 L192 90 Q194 95 189 98 L165 109 Q160 111 157 106 L148 90 V178 Q148 184 142 184 H58 Q52 184 52 178 V90 L43 106 Q40 111 35 109 L11 98 Q6 95 8 90 L28 52 Q32 44 40 41Z"/>
+  <path d="M148 90 V178 Q148 184 142 184 H118 Q136 150 130 64 Z" fill="#000" opacity=".09"/>
+  <path d="M70 30 Q100 60 130 30" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="6"/>
+  <path d="M52 90 L57 62 M148 90 L143 62 M56 174 H144 M15 88 L38 99 M185 88 L162 99" fill="none" stroke="#000" stroke-opacity=".17" stroke-width="2.5" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-raye" viewBox="0 0 200 200" overflow="visible">
+  <use href="#g-tshirt"/>
+  <path d="M53 96 H147 M53 114 H147 M53 132 H147 M53 150 H147 M53 78 H147" stroke="#1F2A44" stroke-width="7"/>
+</symbol>
+<symbol id="g-pull" viewBox="0 0 200 200" overflow="visible">
+  <path d="M74 28 Q100 42 126 28 L126 42 H74Z" fill="#000" opacity=".3"/>
+  <path fill="currentColor" d="M72 27 Q100 54 128 27 L154 37 Q166 42 169 56 L191 150 Q192 156 186 158 L170 162 Q164 163 162 157 L148 104 V180 Q148 186 142 186 H58 Q52 186 52 180 V104 L38 157 Q36 163 30 162 L14 158 Q8 156 9 150 L31 56 Q34 42 46 37Z"/>
+  <path d="M148 104 V180 Q148 186 142 186 H116 Q134 150 132 60Z" fill="#000" opacity=".1"/>
+  <path d="M72 27 Q100 54 128 27" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="9"/>
+  <path d="M52 166 H148 V180 Q148 186 142 186 H58 Q52 186 52 180Z M11 142 L37 149 L34 160 L10 154Z M189 142 L163 149 L166 160 L190 154Z" fill="#000" opacity=".15"/>
+  <path d="M64 168V184 M76 168V184 M88 168V184 M100 168V184 M112 168V184 M124 168V184 M136 168V184" stroke="#fff" stroke-opacity=".28" stroke-width="2.5"/>
+  <path d="M62 96 L75 86 L88 96 L100 86 L112 96 L125 86 L138 96 M62 110 L75 100 L88 110 L100 100 L112 110 L125 100 L138 110" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-chemise" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M76 28 H124 L154 38 Q166 43 169 56 L190 146 Q191 152 185 154 L170 158 Q164 159 162 153 L147 102 V176 Q147 180 142 182 Q124 190 100 184 Q76 190 58 182 Q53 180 53 176 V102 L38 153 Q36 159 30 158 L15 154 Q9 152 10 146 L31 56 Q34 43 46 38Z"/>
+  <path d="M147 102 V176 Q147 180 142 182 Q132 186 118 187 Q136 150 131 60Z" fill="#000" opacity=".08"/>
+  <path d="M82 28 H118 L100 50Z" fill="#000" opacity=".3"/>
+  <path fill="currentColor" d="M80 22 L100 48 L82 66 L66 36Z M120 22 L100 48 L118 66 L134 36Z"/>
+  <path d="M80 22 L100 48 L82 66 L66 36Z M120 22 L100 48 L118 66 L134 36Z" fill="#000" fill-opacity=".05" stroke="#000" stroke-opacity=".2" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M94 56 V185 M107 56 V185 M114 82 H136 V104 L125 110 L114 104Z M12 142 L36 149 M188 142 L164 149" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2.5" stroke-linejoin="round"/>
+  <g fill="#000" fill-opacity=".38"><circle cx="100.500" cy="72" r="3"/><circle cx="100.500" cy="96" r="3"/><circle cx="100.500" cy="120" r="3"/><circle cx="100.500" cy="144" r="3"/><circle cx="100.500" cy="168" r="3"/></g>
+</symbol>
+<symbol id="g-veste" viewBox="0 0 200 200" overflow="visible">
+  <path d="M74 30 H126 L122 180 H78Z" fill="#F4EFE6"/><path d="M74 30 H126 L122 180 H78Z" fill="#000" opacity=".1"/>
+  <path fill="currentColor" d="M74 26 L46 38 Q34 43 31 56 L9 148 Q8 154 14 156 L30 160 Q36 161 38 155 L52 106 V178 Q52 185 59 185 H88 Q94 185 94 179 L88 70Z M126 26 L154 38 Q166 43 169 56 L191 148 Q192 154 186 156 L170 160 Q164 161 162 155 L148 106 V178 Q148 185 141 185 H112 Q106 185 106 179 L112 70Z"/>
+  <path d="M148 106 V178 Q148 185 141 185 H124 Q138 150 132 60Z" fill="#000" opacity=".12"/>
+  <path fill="currentColor" d="M76 20 L64 34 L74 84 L92 66Z M124 20 L136 34 L126 84 L108 66Z"/>
+  <path d="M76 20 L64 34 L74 84 L92 66Z M124 20 L136 34 L126 84 L108 66Z" fill="#000" fill-opacity=".14"/>
+  <path d="M58 132 L80 126 M142 132 L120 126 M56 172 H91 M144 172 H109 M16 143 L35 148 M184 143 L165 148" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="4" stroke-linecap="round"/>
+  <path d="M91 86 L95 178 M109 86 L105 178" stroke="#FFD98A" stroke-width="2.500"/>
+</symbol>
+<symbol id="g-doudoune" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M72 34 Q70 12 100 12 Q130 12 128 34 L152 40 Q168 45 172 62 L193 148 Q195 158 185 161 L170 164 Q161 165 158 156 L150 122 V174 Q150 188 136 188 H64 Q50 188 50 174 V122 L42 156 Q39 165 30 164 L15 161 Q5 158 7 148 L28 62 Q32 45 48 40Z"/>
+  <path d="M150 122 V174 Q150 188 136 188 H114 Q136 150 130 50Z" fill="#000" opacity=".12"/>
+  <path d="M80 34 Q80 22 100 22 Q120 22 120 34 Q110 42 100 42 Q90 42 80 34Z" fill="#000" opacity=".35"/>
+  <path clip-path="url(#g-clip-doudoune)" d="M50 66 Q76 76 98 66 M102 66 Q124 76 150 66 M50 94 Q76 104 98 94 M102 94 Q124 104 150 94 M50 122 Q76 132 98 122 M102 122 Q124 132 150 122 M50 150 Q76 160 98 150 M102 150 Q124 160 150 150 M25 76 Q38 86 50 82 M18 104 Q32 114 46 110 M11 132 Q26 142 42 138 M175 76 Q162 86 150 82 M182 104 Q168 114 154 110 M189 132 Q174 142 158 138" fill="none" stroke="#000" stroke-opacity=".24" stroke-width="4.500" stroke-linecap="round"/>
+  <path d="M56 56 Q74 64 90 57 M56 84 Q74 92 90 85 M56 112 Q74 120 90 113 M56 140 Q74 148 90 141 M56 168 Q74 176 90 169" fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="5" stroke-linecap="round"/>
+  <path d="M100 42 V187" stroke="#FFD98A" stroke-width="4"/>
+</symbol>
+<symbol id="g-pantalon" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M62 12 H138 Q142 12 142.500 16 L156 182 Q156 188 150 188 H120 Q115 188 114 183 L101 82 H99 L86 183 Q85 188 80 188 H50 Q44 188 44 182 L57.500 16 Q58 12 62 12Z"/>
+  <path d="M138 12 Q142 12 142.500 16 L156 182 Q156 188 150 188 H136 L120 28 V12Z" fill="#000" opacity=".12"/>
+  <path d="M58 12 H142 L143 28 H57Z" fill="#000" opacity=".17"/>
+  <path d="M100 28 V80 M100 60 Q110 58 111 28 M58 46 Q74 46 78 28 M142 46 Q126 46 122 28 M45 176 H85 M155 176 H115" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="2.500" stroke-linecap="round"/>
+  <circle cx="100" cy="20" r="4" fill="#FFD98A"/>
+</symbol>
+<symbol id="g-short" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M54 34 H146 Q150 34 151 38 L168 142 Q169 149 162 149 H114 Q109 149 108 144 L101 96 H99 L92 144 Q91 149 86 149 H38 Q31 149 32 142 L49 38 Q50 34 54 34Z"/>
+  <path d="M146 34 Q150 34 151 38 L168 142 Q169 149 162 149 H146 L128 50 V34Z" fill="#000" opacity=".12"/>
+  <path d="M50 34 H150 L153 52 H47Z" fill="#000" opacity=".17"/>
+  <path d="M100 52 V94 M46 72 Q66 72 72 52 M154 72 Q134 72 128 52 M34 137 H92 M166 137 H108" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="2.500" stroke-linecap="round"/>
+  <path d="M95 44 Q88 66 91 78 M105 44 Q112 66 109 78" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-robe" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M74 14 Q78 40 100 42 Q122 40 126 14 L136 14 Q134 44 142 62 Q138 78 130 88 L166 176 Q168 182 162 184 Q100 198 38 184 Q32 182 34 176 L70 88 Q62 78 58 62 Q66 44 64 14Z"/>
+  <path d="M130 88 L166 176 Q168 182 162 184 Q146 188 128 190 Q128 130 112 88Z" fill="#000" opacity=".12"/>
+  <path d="M69 84 H131 V94 H69Z" fill="#000" opacity=".22"/>
+  <path d="M84 100 L70 186 M100 100 V190 M116 100 L130 186" stroke="#000" stroke-opacity=".14" stroke-width="3" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-baskets" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M22 84 Q36 92 52 78 Q58 74 63 80 L92 108 Q104 116 134 120 Q162 124 164 146 H16 Q12 110 22 84Z"/>
+  <path d="M16 146 Q14 128 17 112 Q50 118 70 146Z" fill="#000" opacity=".14"/>
+  <path d="M10 142 H166 Q169 162 154 163 H22 Q10 162 10 142Z" fill="#fff"/><path d="M10 154 H166 Q164 163 154 163 H22 Q12 162 10 154Z" fill="#000" opacity=".16"/>
+  <path d="M68 96 L80 86 M78 105 L90 94 M89 113 L101 102" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M132 121 Q126 132 130 142" fill="none" stroke="#000" stroke-opacity=".2" stroke-width="3"/>
+</symbol>
+<symbol id="g-bonnet" viewBox="0 0 200 200" overflow="visible">
+  <circle cx="100" cy="34" r="21" fill="#fff"/><circle cx="106" cy="39" r="15" fill="#000" opacity=".08"/>
+  <path fill="currentColor" d="M36 132 Q34 50 100 50 Q166 50 164 132Z"/><path d="M118 52 Q166 58 164 132 H132 Q138 84 118 52Z" fill="#000" opacity=".12"/>
+  <path d="M100 52 V128 M72 58 Q58 88 60 128 M128 58 Q142 88 140 128" fill="none" stroke="#000" stroke-opacity=".17" stroke-width="4"/>
+  <rect x="26" y="120" width="148" height="42" rx="15" fill="currentColor"/><rect x="26" y="120" width="148" height="42" rx="15" fill="#fff" opacity=".22"/>
+  <path d="M46 126V156 M64 126V156 M82 126V156 M100 126V156 M118 126V156 M136 126V156 M154 126V156" stroke="#000" stroke-opacity=".16" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-echarpe" viewBox="0 0 200 200" overflow="visible">
+  <path fill="currentColor" d="M104 70 L146 62 L158 166 L118 172Z"/><path d="M104 70 L146 62 L158 166 L118 172Z" fill="#000" opacity=".16"/>
+  <path fill="currentColor" d="M62 74 L104 80 L92 184 L50 178Z"/>
+  <path fill="currentColor" d="M34 48 Q100 10 166 48 Q176 60 164 76 Q100 104 36 76 Q24 60 34 48Z"/><path d="M54 52 Q100 34 146 52 Q100 72 54 52Z" fill="#000" opacity=".28"/>
+  <path d="M59 116 L99 121 M57 132 L97 137 M111 118 L152 111 M113 134 L154 127" stroke="#fff" stroke-opacity=".75" stroke-width="7"/>
+  <path d="M54 180 L52 194 M64 181 L62 195 M74 183 L72 197 M84 184 L82 198 M122 172 L124 186 M134 171 L136 184 M146 169 L148 182" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-parapluie" viewBox="0 0 200 200" overflow="visible">
+  <path d="M100 26 V164 Q100 184 118 184 Q134 184 134 168" fill="none" stroke="#C98A4B" stroke-width="9" stroke-linecap="round"/>
+  <path fill="currentColor" d="M12 108 Q18 28 100 24 Q182 28 188 108 Q174 92 158 108 Q143 90 129 108 Q114 90 100 108 Q86 90 71 108 Q57 90 42 108 Q26 92 12 108Z"/>
+  <path d="M100 24 Q182 28 188 108 Q174 92 158 108 Q146 44 100 24Z M100 24 Q64 50 71 108 Q86 90 100 108Z" fill="#000" opacity=".14"/>
+  <path d="M100 12 V26" stroke="#C98A4B" stroke-width="7" stroke-linecap="round"/>
+</symbol>
+<symbol id="g-lunettes" viewBox="0 0 200 200" overflow="visible">
+  <path d="M84 92 Q100 80 116 92 M18 86 L6 78 M182 86 L194 78" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>
+  <path d="M14 80 H88 Q92 80 91 86 Q88 128 52 128 Q18 128 12 88 Q11 80 14 80Z M186 80 H112 Q108 80 109 86 Q112 128 148 128 Q182 128 188 88 Q189 80 186 80Z" fill="#1B1533" stroke="currentColor" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M34 92 L56 92 L38 114Z M130 92 L152 92 L134 114Z" fill="#fff" opacity=".35"/>
+</symbol>
+<symbol id="b-hook" viewBox="0 0 256 256" overflow="visible"><path fill="#FFB347" d="M121.50 126 L121.50 82.32 A24.50 24.50 0 1 0 89.50 59 A7.50 7.50 0 0 0 104.50 59 A9.50 9.50 0 1 1 114 68.50 A7.50 7.50 0 0 0 106.50 76.00 L106.50 126 Z"/></symbol>
+<symbol id="b-cloud" viewBox="0 0 256 256" overflow="visible"><path fill="#FFFFFF" d="M30 174 a28 28 0 1 0 56 0 a28 28 0 1 0 -56 0 Z M64 148 a42 42 0 1 0 84 0 a42 42 0 1 0 -84 0 Z M126 152 a40 40 0 1 0 80 0 a40 40 0 1 0 -80 0 Z M178 178 a24 24 0 1 0 48 0 a24 24 0 1 0 -48 0 Z M58 162 V202 H202 V162 Z"/></symbol>
+</defs></svg>
+
+      <div id="intro" data-composition-id="intro" data-composition-src="compositions/intro.html" data-start="0.00000" data-duration="7.61905" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="ciel" data-composition-id="ciel" data-composition-src="compositions/ciel.html" data-start="7.61905" data-duration="3.80952" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="accueil" data-composition-id="accueil" data-composition-src="compositions/accueil.html" data-start="11.42857" data-duration="3.80952" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="dressing" data-composition-id="dressing" data-composition-src="compositions/dressing.html" data-start="15.23810" data-duration="7.61905" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="tenue" data-composition-id="tenue" data-composition-src="compositions/tenue.html" data-start="22.85714" data-duration="3.80952" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="valise" data-composition-id="valise" data-composition-src="compositions/valise.html" data-start="26.66667" data-duration="3.80952" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <div id="final" data-composition-id="final" data-composition-src="compositions/final.html" data-start="30.47619" data-duration="7.52381" data-track-index="0" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
+      <audio id="musique" src="assets/musique.wav" data-start="0" data-duration="38" data-track-index="1" data-volume="1" data-fade-out="0.8"></audio>
+      <audio id="sfx-0" src="assets/sfx-souffle.mp3" data-start="1.202" data-duration="0.62" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-1" src="assets/sfx-carte.mp3" data-start="1.926" data-duration="0.8" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-2" src="assets/sfx-souffle.mp3" data-start="3.106" data-duration="0.62" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-3" src="assets/sfx-souffle.mp3" data-start="15.011" data-duration="0.62" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-4" src="assets/sfx-carte.mp3" data-start="18.593" data-duration="0.8" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-5" src="assets/sfx-souffle.mp3" data-start="24.059" data-duration="0.62" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-6" src="assets/sfx-carte.mp3" data-start="24.783" data-duration="0.8" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-7" src="assets/sfx-souffle.mp3" data-start="26.440" data-duration="0.62" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="sfx-8" src="assets/sfx-souffle.mp3" data-start="33.583" data-duration="0.62" data-track-index="2" data-volume="0.3" data-fade-out="0.1"></audio>
+      <audio id="pop-0" src="assets/sfx-pop.mp3" data-start="27.600" data-duration="0.3" data-track-index="2" data-volume="0.28" data-fade-out="0.1"></audio>
+      <audio id="pop-1" src="assets/sfx-pop.mp3" data-start="28.076" data-duration="0.3" data-track-index="2" data-volume="0.28" data-fade-out="0.1"></audio>
+      <audio id="pop-2" src="assets/sfx-pop.mp3" data-start="28.552" data-duration="0.3" data-track-index="2" data-volume="0.28" data-fade-out="0.1"></audio>
+      <audio id="pop-3" src="assets/sfx-pop.mp3" data-start="29.029" data-duration="0.3" data-track-index="2" data-volume="0.28" data-fade-out="0.1"></audio>
+      <audio id="pop-4" src="assets/sfx-pop.mp3" data-start="29.505" data-duration="0.3" data-track-index="2" data-volume="0.28" data-fade-out="0.1"></audio>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

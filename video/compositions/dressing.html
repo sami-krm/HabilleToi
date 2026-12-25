@@ -1,0 +1,155 @@
+<template>
+<style>
+#root { position:absolute; inset:0; overflow:hidden; }
+#dr-bg { position:absolute; inset:0; background:#fff; }
+#dr-title { position:absolute; left:0; right:0; top:290px; text-align:center; font-size:128px; color:#0E0A24; }
+#dr-plus { display:inline-block; color:#5B34D6; }
+#dr-chips { position:absolute; left:66px; top:462px; display:flex; gap:20px; font-family:Inter; }
+.dr-chip { height:100px; border-radius:99px; padding:0 34px; display:flex; align-items:center; gap:14px; background:#E9E9EF; color:#0E0A24; font-size:38px; font-weight:600; white-space:nowrap; }
+.dr-nb { font-size:33px; color:#5F5B75; } .dr-on, .dr-on .dr-nb { background:#0E0A24; color:#fff; } #dr-n { min-width:42px; }
+#dr-wall { position:absolute; inset:0; transform-origin:540px 960px; color:#0E0A24; }
+.dr-col { position:absolute; width:290px; }
+.dr-card { position:absolute; left:0; width:290px; height:393px; }
+.dr-img { position:absolute; left:0; top:0; width:290px; height:337px; border-radius:47px; background:#EDEDF1; }
+.dr-lab { position:absolute; left:0; right:0; bottom:0; text-align:center; font-family:Inter; font-weight:500; font-size:34px; line-height:42px; white-space:nowrap; }
+.dr-pick { opacity:0; }
+.dr-name { position:absolute; left:0; right:0; top:300px; text-align:center; font-size:140px; color:#fff; opacity:0; }
+</style>
+<div id="root" data-composition-id="dressing" data-width="1080" data-height="1920">
+<div id="dr-bg"></div>
+<div id="dr-wall" data-layout-ignore data-layout-allow-overflow>
+<div class="dr-col" id="dr-c0" style="left:-553px;top:-636px">
+<div class="dr-card dr-out" id="dr-0-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-0-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-pull"/></svg></div><div class="dr-lab">Pull</div></div>
+<div class="dr-card dr-out" id="dr-0-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-veste"/></svg></div><div class="dr-lab">Veste légère</div></div>
+<div class="dr-card dr-out" id="dr-0-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F57C00;"><use href="#g-lunettes"/></svg></div><div class="dr-lab">Lunettes</div></div>
+<div class="dr-card dr-out" id="dr-0-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#111111;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-0-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+<div class="dr-card dr-out" id="dr-0-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#1F2A44;"><use href="#g-short"/></svg></div><div class="dr-lab">Short</div></div>
+<div class="dr-card dr-out" id="dr-0-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-pantalon"/></svg></div><div class="dr-lab">Pantalon</div></div>
+<div class="dr-card dr-out" id="dr-0-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-bonnet"/></svg></div><div class="dr-lab">Bonnet</div></div>
+</div>
+<div class="dr-col" id="dr-c1" style="left:-237px;top:-636px">
+<div class="dr-card dr-out" id="dr-1-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F48FB1;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+<div class="dr-card dr-out" id="dr-1-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#1F2A44;"><use href="#g-pantalon"/></svg></div><div class="dr-lab">Pantalon</div></div>
+<div class="dr-card dr-out" id="dr-1-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2E8B57;"><use href="#g-pull"/></svg></div><div class="dr-lab">Pull</div></div>
+<div class="dr-card dr-out" id="dr-1-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-baskets"/></svg></div><div class="dr-lab">Chaussures</div></div>
+<div class="dr-card dr-out" id="dr-1-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-bonnet"/></svg></div><div class="dr-lab">Bonnet</div></div>
+<div class="dr-card dr-out" id="dr-1-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-doudoune"/></svg></div><div class="dr-lab">Veste chaude</div></div>
+<div class="dr-card dr-out" id="dr-1-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F4C430;"><use href="#g-baskets"/></svg></div><div class="dr-lab">Chaussures</div></div>
+<div class="dr-card dr-out" id="dr-1-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#7E57C2;"><use href="#g-parapluie"/></svg></div><div class="dr-lab">Parapluie</div></div>
+<div class="dr-card dr-out" id="dr-1-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#8FB8FF;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+</div>
+<div class="dr-col" id="dr-c2" style="left:79px;top:-636px">
+<div class="dr-card dr-out" id="dr-2-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F4C430;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-2-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-short"/></svg></div><div class="dr-lab">Short</div></div>
+<div class="dr-card dr-out" id="dr-2-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#9E9E9E;"><use href="#g-pull"/></svg></div><div class="dr-lab">Pull</div></div>
+<div class="dr-card dr-in" id="dr-2-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#8FB8FF;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+<div class="dr-card dr-in" id="dr-2-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-in" id="dr-2-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-pull"/></svg></div><div class="dr-lab">Pull</div></div>
+<div class="dr-card dr-in" id="dr-2-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2E8B57;"><use href="#g-short"/></svg></div><div class="dr-lab">Short</div></div>
+<div class="dr-card dr-out" id="dr-2-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-doudoune"/></svg></div><div class="dr-lab">Veste chaude</div></div>
+<div class="dr-card dr-out" id="dr-2-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#1F2A44;"><use href="#g-veste"/></svg></div><div class="dr-lab">Veste légère</div></div>
+</div>
+<div class="dr-col" id="dr-c3" style="left:395px;top:-636px">
+<div class="dr-card dr-out" id="dr-3-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#7E57C2;"><use href="#g-robe"/></svg></div><div class="dr-lab">Robe</div></div>
+<div class="dr-card dr-out" id="dr-3-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-pantalon"/></svg></div><div class="dr-lab">Pantalon</div></div>
+<div class="dr-card dr-out" id="dr-3-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-in" id="dr-3-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F4C430;"><use href="#g-baskets"/></svg></div><div class="dr-lab">Chaussures</div></div>
+<div class="dr-card dr-in" id="dr-3-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-veste"/></svg></div><div class="dr-lab">Veste légère</div></div>
+<div class="dr-card dr-in" id="dr-3-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-doudoune"/></svg></div><div class="dr-lab">Veste chaude</div></div>
+<div class="dr-card dr-in" id="dr-3-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#7E57C2;"><use href="#g-parapluie"/></svg></div><div class="dr-lab">Parapluie</div></div>
+<div class="dr-card dr-out" id="dr-3-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+<div class="dr-card dr-out" id="dr-3-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#1F2A44;"><use href="#g-short"/></svg></div><div class="dr-lab">Short</div></div>
+</div>
+<div class="dr-col" id="dr-c4" style="left:711px;top:-636px">
+<div class="dr-card dr-out" id="dr-4-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F57C00;"><use href="#g-echarpe"/></svg></div><div class="dr-lab">Écharpe</div></div>
+<div class="dr-card dr-out" id="dr-4-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F48FB1;"><use href="#g-robe"/></svg></div><div class="dr-lab">Robe</div></div>
+<div class="dr-card dr-out" id="dr-4-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F48FB1;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+<div class="dr-card dr-in" id="dr-4-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-echarpe"/></svg></div><div class="dr-lab">Écharpe</div></div>
+<div class="dr-card dr-in" id="dr-4-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F48FB1;"><use href="#g-robe"/></svg></div><div class="dr-lab">Robe</div></div>
+<div class="dr-card dr-in" id="dr-4-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#46689C;"><use href="#g-pantalon"/></svg></div><div class="dr-lab">Pantalon</div></div>
+<div class="dr-card dr-in" id="dr-4-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F57C00;"><use href="#g-bonnet"/></svg></div><div class="dr-lab">Bonnet</div></div>
+<div class="dr-card dr-out" id="dr-4-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-doudoune"/></svg></div><div class="dr-lab">Veste chaude</div></div>
+<div class="dr-card dr-out" id="dr-4-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F4C430;"><use href="#g-baskets"/></svg></div><div class="dr-lab">Chaussures</div></div>
+</div>
+<div class="dr-col" id="dr-c5" style="left:1027px;top:-636px">
+<div class="dr-card dr-out" id="dr-5-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-pantalon"/></svg></div><div class="dr-lab">Pantalon</div></div>
+<div class="dr-card dr-out" id="dr-5-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-bonnet"/></svg></div><div class="dr-lab">Bonnet</div></div>
+<div class="dr-card dr-out" id="dr-5-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F4C430;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-5-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-short"/></svg></div><div class="dr-lab">Short</div></div>
+<div class="dr-card dr-out" id="dr-5-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#9E9E9E;"><use href="#g-pull"/></svg></div><div class="dr-lab">Pull</div></div>
+<div class="dr-card dr-out" id="dr-5-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2F6FED;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-5-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-raye"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-5-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#2E8B57;"><use href="#g-short"/></svg></div><div class="dr-lab">Short</div></div>
+<div class="dr-card dr-out" id="dr-5-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#7E57C2;"><use href="#g-echarpe"/></svg></div><div class="dr-lab">Écharpe</div></div>
+</div>
+<div class="dr-col" id="dr-c6" style="left:1343px;top:-636px">
+<div class="dr-card dr-out" id="dr-6-0" style="top:0px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#7E57C2;"><use href="#g-parapluie"/></svg></div><div class="dr-lab">Parapluie</div></div>
+<div class="dr-card dr-out" id="dr-6-1" style="top:414px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#8FB8FF;"><use href="#g-chemise"/></svg></div><div class="dr-lab">Chemise</div></div>
+<div class="dr-card dr-out" id="dr-6-2" style="top:828px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#7E57C2;"><use href="#g-robe"/></svg></div><div class="dr-lab">Robe</div></div>
+<div class="dr-card dr-out" id="dr-6-3" style="top:1242px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-pantalon"/></svg></div><div class="dr-lab">Pantalon</div></div>
+<div class="dr-card dr-out" id="dr-6-4" style="top:1656px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#FFFFFF;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+<div class="dr-card dr-out" id="dr-6-5" style="top:2070px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D32F2F;"><use href="#g-pull"/></svg></div><div class="dr-lab">Pull</div></div>
+<div class="dr-card dr-out" id="dr-6-6" style="top:2484px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#D8C3A5;"><use href="#g-veste"/></svg></div><div class="dr-lab">Veste légère</div></div>
+<div class="dr-card dr-out" id="dr-6-7" style="top:2898px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#F57C00;"><use href="#g-lunettes"/></svg></div><div class="dr-lab">Lunettes</div></div>
+<div class="dr-card dr-out" id="dr-6-8" style="top:3312px"><div class="dr-img"><svg class="g " viewBox="0 0 200 200" style="left:17px;top:40px;width:256px;height:256px;color:#111111;"><use href="#g-tshirt"/></svg></div><div class="dr-lab">T-shirt</div></div>
+</div>
+</div>
+<div id="dr-title" class="disp"><span id="dr-plus">+</span> ton dressing</div>
+<div id="dr-chips" data-layout-allow-overflow data-layout-ignore><div class="dr-chip dr-on">Tout <span class="dr-nb" id=dr-n>0</span></div><div class="dr-chip">T-shirts <span class="dr-nb">1</span></div><div class="dr-chip">Chemises <span class="dr-nb">1</span></div><div class="dr-chip">Pulls <span class="dr-nb">1</span></div><div class="dr-chip">Robes <span class="dr-nb">1</span></div></div>
+<div id="dr-l0" class="disp dr-name">Veste légère</div>
+<div id="dr-l1" class="disp dr-name">Chemise</div>
+<div id="dr-l2" class="disp dr-name">Pantalon</div>
+<svg id="dr-p0" class="g dr-pick" viewBox="0 0 200 200" style="left:139.2px;top:630.5px;width:360.5px;height:360.5px;color:#D8C3A5;"><use href="#g-veste"/></svg>
+<svg id="dr-p1" class="g dr-pick" viewBox="0 0 200 200" style="left:139.2px;top:952.0px;width:360.5px;height:360.5px;color:#8FB8FF;"><use href="#g-chemise"/></svg>
+<svg id="dr-p2" class="g dr-pick" viewBox="0 0 200 200" style="left:507.4px;top:677.7px;width:506.3px;height:506.3px;color:#46689C;"><use href="#g-pantalon"/></svg>
+</div>
+<script>
+(() => {
+  const B = 60 / 126; // un temps de la musique (126 BPM) ; la scène commence sur un début de mesure
+  const tl = gsap.timeline({ paused: true });
+  const order = ["#dr-2-3", "#dr-3-3", "#dr-4-3", "#dr-4-4", "#dr-3-4", "#dr-2-4", "#dr-2-5", "#dr-3-5", "#dr-4-5", "#dr-4-6", "#dr-3-6", "#dr-2-6"];
+  tl.fromTo("#dr-title", { scale: 1.2 }, { scale: 1, duration: 0.45, ease: "back.out(2)" }, 0);
+  tl.fromTo("#dr-plus", { rotation: -180, scale: 2.4 }, { rotation: 0, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 0);
+  tl.fromTo(".dr-chip", { x: 1100 }, { x: 0, duration: 0.4, ease: "expo.out", stagger: 0.04 }, 0);
+  // Une pièce par croche ; le clap (temps 2 et 4) secoue toute la grille
+  order.forEach((sel, i) => {
+    const t = (0.5 + i * 0.5) * B;
+    tl.set(sel, { opacity: 1 }, t - 0.13);
+    tl.fromTo(sel, { scale: 1.9, y: -260, rotation: i % 2 ? 16 : -16 }, { scale: 1, y: 0, rotation: 0, duration: 0.13, ease: "power2.in" }, t - 0.13);
+    tl.set("#dr-n", { textContent: i + 1 }, t);
+    tl.fromTo(sel, { scaleY: 0.86, scaleX: 1.07 }, { scaleY: 1, scaleX: 1, duration: 0.34, ease: "elastic.out(1, 0.45)", immediateRender: false }, t);
+  });
+  tl.set([".dr-out", ".dr-in"], { opacity: 0 }, 0);
+  [3, 5, 7].forEach((b) => tl.fromTo("#dr-wall", { y: 16 }, { y: 0, duration: 0.3, ease: "elastic.out(1, 0.4)", immediateRender: false }, b * B));
+  // Mesure 10 : la caméra recule et l'app passe en mode sombre, pile sur le temps
+  tl.to(["#dr-title", "#dr-chips"], { y: -760, duration: 0.22, ease: "power3.in" }, 8 * B - 0.24);
+  tl.to("#dr-wall", { scale: 0.62, duration: 0.5, ease: "power3.inOut" }, 8 * B - 0.22);
+  tl.set("#dr-bg", { backgroundColor: "#0E0A24" }, 8 * B);
+  tl.set("#dr-wall", { color: "#FFFFFF" }, 8 * B);
+  tl.set(".dr-img", { backgroundColor: "#E3E3E9" }, 8 * B);
+  tl.set(".dr-out", { opacity: 1 }, 8 * B - 0.2);
+  tl.fromTo(".dr-out", { scale: 0 }, { scale: 1, duration: 0.3, ease: "back.out(1.5)", stagger: { amount: 0.25, from: "center" } }, 8 * B - 0.2);
+  // Les colonnes glissent d'un demi-cran par temps, en sens opposés
+  [[9, 1], [10, 0], [11, -1]].forEach(([b, k]) => {
+    for (let i = 0; i < 7; i++) tl.to("#dr-c" + i, { y: (i % 2 ? -1 : 1) * k * 190, duration: 0.3, ease: "expo.out" }, b * B);
+  });
+  // Mesure 11 : l'app choisit trois pièces, une par temps
+  tl.to("#dr-wall", { opacity: 0.13, duration: 0.1 }, 12 * B - 0.05);
+  const pick = (i, beat, dx, dy, s) => {
+    const t = beat * B;
+    tl.set(["#dr-p" + i, "#dr-l" + i], { opacity: 1 }, t);
+    tl.fromTo("#dr-p" + i, { x: dx, y: dy, scale: s * 1.25, rotation: i % 2 ? 10 : -10 }, { scale: s, rotation: 0, duration: 0.3, ease: "back.out(2.4)", immediateRender: false }, t);
+    tl.fromTo("#dr-l" + i, { scale: 1.25 }, { scale: 1, duration: 0.25, ease: "back.out(2)", immediateRender: false }, t);
+    tl.to("#dr-p" + i, { x: 0, y: 0, scale: 1, duration: 0.2, ease: "power3.inOut" }, t + B - 0.16);
+    tl.set("#dr-l" + i, { opacity: 0 }, t + B);
+  };
+  pick(0, 12, 220.5, 159.2, 2.385);
+  pick(1, 13, 220.5, -162.3, 2.385);
+  pick(2, 14, -220.5, 39.1, 1.699);
+  tl.to("#dr-wall", { opacity: 0, duration: 0.2 }, 15.5 * B);
+  window.__timelines["dressing"] = tl;
+})();
+</script>
+</template>

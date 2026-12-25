@@ -1,0 +1,9 @@
+# Cache et état de HyperFrames (chemins locaux)
+.hyperframes/
+AGENTS.md
+CLAUDE.md
+# Anciens rendus
+renders/habilletoi-motion-60fps.mp4
+# Sons du catalogue HeyGen : pas de redistribution des fichiers bruts (références dans SPEC.md)
+assets/*.wav
+assets/*.mp3

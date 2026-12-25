@@ -1,0 +1,59 @@
+<template>
+<style>
+#root { position:absolute; inset:0; overflow:hidden; }
+.ci-s { position:absolute; inset:0; overflow:hidden; }
+.ci-s img { position:absolute; left:-1121px; top:0; width:2400px; height:1920px; transform-origin:2051px 1200px; }
+#ci-title { position:absolute; left:0; right:0; top:300px; text-align:center; font-size:122px; color:#fff; }
+.ci-n { position:absolute; left:0; right:0; top:440px; text-align:center; font-size:520px; line-height:.95; color:#fff; opacity:0; letter-spacing:-.05em; }
+.ci-o { position:absolute; inset:0; opacity:0; transform-origin:540px 1700px; }
+</style>
+<div id="root" data-composition-id="ciel" data-width="1080" data-height="1920">
+<div id="ci-s0" class="ci-s"><img id="ci-i0" data-layout-ignore src="assets/img/gel.jpg" alt=""></div>
+<div id="ci-s1" class="ci-s"><img id="ci-i1" data-layout-ignore src="assets/img/froid.jpg" alt=""></div>
+<div id="ci-s2" class="ci-s"><img id="ci-i2" data-layout-ignore src="assets/img/doux.jpg" alt=""></div>
+<div id="ci-s3" class="ci-s"><img id="ci-i3" data-layout-ignore src="assets/img/chaud.jpg" alt=""></div>
+<div id="ci-s4" class="ci-s"><img id="ci-i4" data-layout-ignore src="assets/img/canicule.jpg" alt=""></div>
+<div id="ci-n0" class="disp ci-n">−3°</div>
+<div id="ci-o0" class="ci-o"><svg id="ci-g00" class="g " viewBox="0 0 200 200" style="left:130px;top:930px;width:820px;height:820px;color:#2F6FED;"><use href="#g-doudoune"/></svg><svg id="ci-g01" class="g " viewBox="0 0 200 200" style="left:330px;top:900px;width:420px;height:420px;color:#D32F2F;"><use href="#g-echarpe"/></svg><svg id="ci-g02" class="g " viewBox="0 0 200 200" style="left:690px;top:1310px;width:360px;height:360px;color:#D32F2F;"><use href="#g-bonnet"/></svg></div>
+<div id="ci-n1" class="disp ci-n">7°</div>
+<div id="ci-o1" class="ci-o"><svg id="ci-g10" class="g " viewBox="0 0 200 200" style="left:150px;top:930px;width:780px;height:780px;color:#F4C430;"><use href="#g-pull"/></svg><svg id="ci-g11" class="g " viewBox="0 0 200 200" style="left:340px;top:860px;width:400px;height:400px;color:#7E57C2;"><use href="#g-echarpe"/></svg></div>
+<div id="ci-n2" class="disp ci-n">16°</div>
+<div id="ci-o2" class="ci-o"><svg id="ci-g20" class="g " viewBox="0 0 200 200" style="left:150px;top:930px;width:780px;height:780px;color:#D8C3A5;"><use href="#g-veste"/></svg><svg id="ci-g21" class="g " viewBox="0 0 200 200" style="left:690px;top:1240px;width:400px;height:400px;color:#7E57C2;"><use href="#g-parapluie"/></svg></div>
+<div id="ci-n3" class="disp ci-n">25°</div>
+<div id="ci-o3" class="ci-o"><svg id="ci-g30" class="g " viewBox="0 0 200 200" style="left:150px;top:900px;width:780px;height:780px;color:#FFFFFF;"><use href="#g-tshirt"/></svg><svg id="ci-g31" class="g " viewBox="0 0 200 200" style="left:640px;top:1330px;width:420px;height:420px;color:#2E8B57;"><use href="#g-short"/></svg></div>
+<div id="ci-n4" class="disp ci-n">33°</div>
+<div id="ci-o4" class="ci-o"><svg id="ci-g40" class="g " viewBox="0 0 200 200" style="left:150px;top:900px;width:800px;height:800px;color:#F48FB1;"><use href="#g-robe"/></svg><svg id="ci-g41" class="g " viewBox="0 0 200 200" style="left:600px;top:1290px;width:430px;height:430px;color:#F57C00;"><use href="#g-lunettes"/></svg></div>
+<div id="ci-title" class="disp">La météo du jour</div>
+</div>
+<script>
+(() => {
+  const B = 60 / 126; // un temps de la musique (126 BPM) ; la scène commence sur un début de mesure
+  const tl = gsap.timeline({ paused: true });
+  // Le paysage suivant s'ouvre depuis son soleil et remplit l'image pile sur le clap
+  const iris = (i, beat, x, y) => tl.fromTo("#ci-s" + i, { clipPath: `circle(0px at ${x} ${y})` }, { clipPath: `circle(2150px at ${x} ${y})`, duration: 0.3, ease: "power2.in" }, beat * B - 0.24);
+  const show = (i, beat, next, n) => {
+    const t = beat * B;
+    tl.set(["#ci-n" + i, "#ci-o" + i], { opacity: 1 }, t);
+    tl.fromTo("#ci-i" + i, { scale: 1.2 }, { scale: 1, duration: 0.8, ease: "expo.out", immediateRender: false }, t);
+    tl.fromTo("#ci-n" + i, { scaleY: 1.35, scaleX: 0.9 }, { scaleY: 1, scaleX: 1, duration: 0.6, ease: "elastic.out(1, 0.42)", immediateRender: false }, t);
+    tl.fromTo("#ci-g" + i + "0", { scaleY: 0.72, scaleX: 1.14, transformOrigin: "50% 100%" }, { scaleY: 1, scaleX: 1, duration: 0.6, ease: "elastic.out(1.1, 0.4)", immediateRender: false }, t);
+    for (let k = 1; k < n; k++) tl.fromTo("#ci-g" + i + k, { scale: 0, rotation: k % 2 ? 40 : -40, transformOrigin: "50% 50%" }, { scale: 1, rotation: k % 2 ? 8 : -6, duration: 0.32, ease: "back.out(2.4)" }, t + 0.25 * B * k);
+    if (next < 99) tl.set(["#ci-n" + i, "#ci-o" + i], { opacity: 0 }, next * B);
+  };
+  tl.fromTo("#ci-title", { scale: 1.12 }, { scale: 1, duration: 0.45, ease: "back.out(2)" }, 0);
+  show(0, 0, 1, 3);
+  iris(1, 1, "930px", "1200px");
+  show(1, 1, 3, 2);
+  iris(2, 3, "930px", "1200px");
+  show(2, 3, 5, 2);
+  iris(3, 5, "930px", "1200px");
+  show(3, 5, 7, 2);
+  iris(4, 7, "930px", "1200px");
+  show(4, 7, 99, 2);
+  // La scène suivante reprend le ciel doux : il s'ouvre sur la fin de la mesure
+  tl.to(["#ci-n4", "#ci-o4"], { y: 1500, duration: 0.2, ease: "power3.in" }, 8 * B - 0.2);
+  tl.to("#ci-title", { y: -700, duration: 0.2, ease: "power3.in" }, 8 * B - 0.2);
+  window.__timelines["ciel"] = tl;
+})();
+</script>
+</template>

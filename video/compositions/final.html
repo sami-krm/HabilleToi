@@ -1,0 +1,85 @@
+<template>
+<style>
+#root { position:absolute; inset:0; overflow:hidden; }
+#fi-bg { position:absolute; inset:0; background:linear-gradient(160deg, #A47BFF 0%, #6C3BF0 55%, #2A1366 100%); }
+.fi-band { position:absolute; left:0; width:1080px; height:642px; overflow:hidden; }
+.fi-band .disp { position:absolute; left:0; right:0; text-align:center; font-size:122px; white-space:nowrap; }
+#fi-land { position:absolute; left:-500px; top:-638px; width:1600px; height:1280px; }
+#fi-logo { position:absolute; left:0; top:0; width:1080px; height:1920px; overflow:visible; }
+#fi-tag { position:absolute; left:0; right:0; top:1100px; text-align:center; color:#fff; font-size:78px; line-height:1.12; }
+</style>
+<div id="root" data-composition-id="final" data-width="1080" data-height="1920">
+<div id="fi-bg"></div>
+<div id="fi-1" class="fi-band" style="top:0"><img id="fi-land" data-layout-ignore src="assets/img/chaud.jpg" alt=""><div class="disp" style="top:340px;color:#fff">La météo du jour</div></div>
+<div id="fi-2" class="fi-band" style="top:640px;background:#6C3BF0"><div class="disp" style="top:110px;color:#fff"><span style="color:#FFB347">+</span> ton dressing</div><svg id="fi-b0" class="g fi-hop" viewBox="0 0 200 200" style="left:20px;top:300px;width:250px;height:250px;color:#FFFFFF;"><use href="#g-tshirt"/></svg><svg id="fi-b1" class="g fi-hop" viewBox="0 0 200 200" style="left:282px;top:300px;width:250px;height:250px;color:#2F6FED;"><use href="#g-doudoune"/></svg><svg id="fi-b2" class="g fi-hop" viewBox="0 0 200 200" style="left:544px;top:300px;width:250px;height:250px;color:#F48FB1;"><use href="#g-robe"/></svg><svg id="fi-b3" class="g fi-hop" viewBox="0 0 200 200" style="left:806px;top:300px;width:250px;height:250px;color:#F4C430;"><use href="#g-baskets"/></svg></div>
+<div id="fi-3" class="fi-band" style="top:1280px;background:#FFB347"><div id="fi-t3" class="disp" style="top:60px;color:#0E0A24">= la bonne tenue</div><div id="fi-t4" class="disp" style="top:200px;color:#5B34D6;font-size:92px">en un coup d’œil</div><svg id="fi-c0" class="g fi-hop3" viewBox="0 0 200 200" style="left:90px;top:320px;width:290px;height:290px;color:#8FB8FF;"><use href="#g-chemise"/></svg><svg id="fi-c1" class="g fi-hop3" viewBox="0 0 200 200" style="left:395px;top:320px;width:290px;height:290px;color:#1F2A44;"><use href="#g-veste"/></svg><svg id="fi-c2" class="g fi-hop3" viewBox="0 0 200 200" style="left:700px;top:320px;width:290px;height:290px;color:#46689C;"><use href="#g-pantalon"/></svg></div>
+<svg id="fi-logo" viewBox="0 0 1080 1920" role="img" aria-label="HabilleToi" data-layout-ignore><clipPath id="fi-hor"><rect id="fi-sky" x="-100" y="-200" width="1280" height="1240"/></clipPath>
+<g id="fi-sung" clip-path="url(#fi-hor)"><circle id="fi-sun" cx="540" cy="1040" r="96" fill="#FFB347"/></g>
+<g id="fi-h"><path id="fi-hp" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" d="M0 0"/></g>
+<g transform="translate(100 652) scale(1.54)" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(82 0)"><path class="fi-let" d="M62 192V165A27 27 0 1 0 35 192H62Z"/></g><g transform="translate(164 0)"><path class="fi-let" d="M8 108V192H35A27 27 0 1 0 8 165"/></g><g transform="translate(246 0)"><path class="fi-let" d="M8 138V192M8 111h0"/></g><g transform="translate(274 0)"><path class="fi-let" d="M8 108V192"/></g><g transform="translate(302 0)"><path class="fi-let" d="M8 108V192"/></g><g transform="translate(330 0)"><path class="fi-let" d="M8 165H62A27 27 0 1 0 47.68 188.84"/></g><g transform="translate(410 0)"><path class="fi-let" d="M8 108H64M36 108V192"/></g><g transform="translate(474 0)"><path class="fi-let" d="M35 138a27 27 0 1 0 .01 0Z"/></g><g transform="translate(556 0)"><path class="fi-let" d="M8 138V192M8 111h0"/></g></g></svg>
+<div id="fi-tag" class="disp"><div id="fi-tg1">Ta tenue idéale,</div><div id="fi-tg2">chaque matin</div></div>
+</div>
+<script>
+(() => {
+  const B = 60 / 126; // un temps de la musique (126 BPM) ; la scène commence sur un début de mesure
+  const tl = gsap.timeline({ paused: true });
+  // L'équation : une bande par coup de grosse caisse
+  const slam = (sel, from, beat) => {
+    tl.fromTo(sel, from, { x: 0, y: 0, duration: 0.2, ease: "power3.in" }, beat * B - (beat ? 0.2 : 0));
+    tl.fromTo(sel + " > .disp", { scale: 1.06 }, { scale: 1, duration: 0.4, ease: "back.out(2.2)", immediateRender: false }, beat * B);
+  };
+  tl.fromTo("#fi-land", { scale: 1.15 }, { scale: 1, duration: 0.6, ease: "expo.out" }, 0);
+  tl.fromTo("#fi-1 .disp", { scale: 1.06 }, { scale: 1, duration: 0.4, ease: "back.out(2.2)" }, 0);
+  slam("#fi-2", { x: 1080 }, 2);
+  slam("#fi-3", { y: 700 }, 4);
+  // Mesure 17 : la grosse caisse tape chaque temps, les pièces sautent avec elle
+  const hop = (sel, beat, h) => {
+    tl.to(sel, { y: -h, duration: 0.11, ease: "power2.out" }, beat * B - 0.22);
+    tl.to(sel, { y: 0, duration: 0.11, ease: "power2.in" }, beat * B - 0.11);
+    tl.fromTo(sel, { scaleY: 0.8, scaleX: 1.12, transformOrigin: "50% 100%" }, { scaleY: 1, scaleX: 1, duration: 0.2, ease: "back.out(2)", immediateRender: false }, beat * B);
+  };
+  [3, 4, 5, 6].forEach((b) => hop(".fi-hop", b, 70));
+  tl.set("#fi-t4", { opacity: 0 }, 0);
+  tl.set("#fi-t4", { opacity: 1 }, 5 * B);
+  tl.fromTo("#fi-t4", { scale: 1.3 }, { scale: 1, duration: 0.35, ease: "back.out(2.2)", immediateRender: false }, 5 * B);
+  [5, 6].forEach((b) => hop(".fi-hop3", b, 60));
+  tl.to("#fi-1", { y: -700, duration: 0.26, ease: "power3.in" }, 7 * B - 0.13);
+  tl.to("#fi-3", { y: 700, duration: 0.26, ease: "power3.in" }, 7 * B - 0.13);
+  tl.to("#fi-2", { x: -1100, duration: 0.24, ease: "power3.in" }, 7 * B - 0.08);
+
+  // Le logo : m = 0 symbole seul, m = 1 premier h du nom. Mêmes tracés que assets/branding, convertis en px de l'écran.
+  const S = 3.2, sx = (x) => 130 + x * S, sy = (y) => 1040 - (220 - y) * S;       // symbole, sol à 1040
+  const N = 1.54, nx = (x) => 100 + x * N, ny = (y) => 652 + y * N;              // nom
+  const $ = (id) => document.getElementById(id);
+  const st = { m: 0, up: 0, big: 1 };
+  const draw = () => {
+    const l = (a, b) => a + (b - a) * st.m;
+    const x = l(sx(64), nx(8)), top = l(sy(46), ny(108)), foot = l(sy(198), ny(192)), r = l(64 * S, 27 * N), cy = l(sy(168), ny(165));
+    $("fi-hp").setAttribute("d", `M${x} ${top}V${foot}M${x} ${cy}A${r} ${r} 0 0 1 ${x + 2 * r} ${cy}V${foot}`);
+    $("fi-hp").setAttribute("stroke-width", l(44 * S, 16 * N));
+    const ground = l(1040, ny(200)), sr = l(30 * S, 13 * N) * (1 + st.big * 3.4);
+    $("fi-sun").setAttribute("cx", l(sx(128), nx(35)));
+    $("fi-sun").setAttribute("cy", ground + sr * 1.05 * (1 - st.up));
+    $("fi-sun").setAttribute("r", sr);
+    $("fi-sky").setAttribute("height", ground + 200);
+  };
+  draw();
+  tl.set(["#fi-h", ".fi-let", "#fi-tag", "#fi-sung"], { opacity: 0 }, 0);
+  // Le soleil se lève en grand ; sur le coup final, le h tombe dessus et devient son arche
+  tl.set("#fi-sung", { opacity: 1 }, 7 * B);
+  tl.to(st, { up: 1, duration: 0.34, ease: "back.out(1.2)", onUpdate: draw }, 7 * B);
+  tl.to(st, { big: 0, duration: 0.14, ease: "power2.in", onUpdate: draw }, 8 * B - 0.14);
+  tl.set("#fi-h", { opacity: 1 }, 8 * B - 0.2);
+  tl.fromTo("#fi-h", { y: -1200 }, { y: 0, duration: 0.18, ease: "power2.in" }, 8 * B - 0.18);
+  tl.fromTo("#fi-h", { scaleY: 0.72, scaleX: 1.14, svgOrigin: "540 1040" }, { scaleY: 1, scaleX: 1, svgOrigin: "540 1040", duration: 0.7, ease: "elastic.out(1.1, 0.36)", immediateRender: false }, 8 * B);
+  // Le symbole se range à la place du h, les lettres sortent derrière lui
+  tl.to(st, { m: 1, duration: 0.36, ease: "power3.inOut", onUpdate: draw }, 9.75 * B - 0.36);
+  tl.set(".fi-let", { opacity: 1, stagger: 0.125 * B }, 9.75 * B);
+  tl.fromTo(".fi-let", { x: -70, scale: 0, transformOrigin: "50% 100%" }, { x: 0, scale: 1, duration: 0.34, ease: "back.out(2)", stagger: 0.125 * B }, 9.75 * B);
+  tl.set("#fi-tag", { opacity: 1 }, 11 * B);
+  tl.fromTo("#fi-tg1", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 11 * B);
+  tl.fromTo("#fi-tg2", { scale: 0 }, { scale: 1, duration: 0.4, ease: "back.out(1.6)" }, 11.5 * B);
+  window.__timelines["final"] = tl;
+})();
+</script>
+</template>
